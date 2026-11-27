@@ -19,12 +19,13 @@ struct PlayerScreen: View {
     var body: some View {
         let decision = app.router.decide(for: item.file)
         // Files Apple's player can't open, which the Aether player draws with its own controls.
-        let ownPlayer = decision.engine == .compatibility || liveFallback
+        // Live channels always use the Aether engine: IPTV streams that Apple's player refuses play there.
+        let ownPlayer = decision.engine == .compatibility || liveFallback || item.sourceName == "Live TV"
 
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if !liveFallback && (decision.engine == .apple || decision.engine == .appleViaServerStream) {
+            if !ownPlayer && (decision.engine == .apple || decision.engine == .appleViaServerStream) {
                 if let url = item.streamURL {
                     AVPlayerControllerView(
                         url: url,
