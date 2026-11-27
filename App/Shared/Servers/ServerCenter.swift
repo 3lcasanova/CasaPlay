@@ -90,29 +90,25 @@ final class ServerCenter {
         save()
     }
 
-    /// Adds the IPTV login saved in Config/Secrets.xcconfig (Scripts/setup-xtream.sh) once, so nothing has
-    /// to be typed on Apple TV. Removing it in the app keeps it removed; a failure (no network at launch) is
-    /// retried on the next launch; changing the saved login swaps the server over to the new one.
+    /// Adds the IPTV login saved in Config/Secrets.xcconfig (Scripts/setup-xtream.sh), so nothing has to be
+    /// typed on Apple TV. It comes back at every launch if it is missing, such as after it was removed by accident
+    /// or the app was reinstalled. A failure (no network at launch) is retried on the next launch; changing the
+    /// saved login swaps the server over to the new one.
     func installPersonalServers() async {
         func setting(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
         guard let personal = PersonalXtream(server: setting("PersonalXtreamServer"),
                                             username: setting("PersonalXtreamUsername"),
                                             password: setting("PersonalXtreamPassword")) else { return }
-        let fingerprint = [personal.server.absoluteString, personal.login.username, personal.login.password]
-            .joined(separator: "\n")
-        let digest = SHA256.hash(data: Data(fingerprint.utf8)).prefix(8)
-            .map { String(format: "%02x", $0) }.joined()
-        let doneKey = "personalXtream." + digest
-        guard !UserDefaults.standard.bool(forKey: doneKey) else { return }
 
-        let earlier = servers.first { $0.kind == .xtream && $0.baseURL == personal.server }?.id
+        let existing = servers.first { $0.kind == .xtream && $0.baseURL == personal.server }
+        if let existing, secrets.get(existing.secretKey) == personal.login.stored { return }
+
         do {
             try await addServer(kind: .xtream, name: "IPTV", urlString: personal.server.absoluteString,
                                 token: personal.login.stored)
-            UserDefaults.standard.set(true, forKey: doneKey)
-            if let earlier { remove(earlier) }
+            if let existing { remove(existing.id) }
         } catch {
-            // Left unmarked so the next launch tries again.
+            // The next launch tries again.
         }
     }
 
