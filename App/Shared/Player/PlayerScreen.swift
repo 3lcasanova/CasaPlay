@@ -243,6 +243,11 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
         playerItem.externalMetadata = [titleMetadata]
 
         let player = AVPlayer(playerItem: playerItem)
+        if streamHeaders?["User-Agent"] != nil {
+            // A live channel: start as soon as the first pieces arrive instead of buffering ahead.
+            playerItem.preferredForwardBufferDuration = 2
+            player.automaticallyWaitsToMinimizeStalling = false
+        }
         let controller = AVPlayerViewController()
         controller.player = player
         #if os(tvOS)

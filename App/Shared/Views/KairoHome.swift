@@ -40,6 +40,7 @@ struct KairoHome: View {
 
     @State private var focusedHero: KairoHero?
     @State private var livePlayer: AVPlayer?
+    @State private var previewTask: Task<Void, Never>?
 
     var body: some View {
         let hero = focusedHero ?? defaultHero
@@ -93,16 +94,21 @@ struct KairoHome: View {
 
     // MARK: Live preview
 
+    /// Starts the preview only once focus has rested on a channel for a moment, so scrolling past cards
+    /// doesn't open a stream for each one.
     private func updateLivePreview(for hero: KairoHero?) {
+        previewTask?.cancel()
         let h = hero ?? defaultHero
-        if case .channel(let channel) = h.source {
-            if let (url, headers) = recent.streamOption(for: channel) {
-                startLivePlayer(url: url, headers: headers)
-            } else {
-                stopLivePlayer()
-            }
-        } else {
+        guard case .channel(let channel) = h.source,
+              let (url, headers) = recent.streamOption(for: channel) else {
             stopLivePlayer()
+            return
+        }
+        stopLivePlayer()
+        previewTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled, app.playing == nil else { return }
+            startLivePlayer(url: url, headers: headers)
         }
     }
 
@@ -112,7 +118,10 @@ struct KairoHome: View {
         if !headers.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = headers }
         if let agent = headers["User-Agent"] { options[AVURLAssetHTTPUserAgentKey] = agent }
         let asset = AVURLAsset(url: url, options: options.isEmpty ? nil : options)
-        let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+        let item = AVPlayerItem(asset: asset)
+        item.preferredForwardBufferDuration = 2
+        let player = AVPlayer(playerItem: item)
+        player.automaticallyWaitsToMinimizeStalling = false
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         player.isMuted = false
         player.play()
@@ -120,6 +129,7 @@ struct KairoHome: View {
     }
 
     private func stopLivePlayer() {
+        previewTask?.cancel()
         livePlayer?.pause()
         livePlayer = nil
     }
