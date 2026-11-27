@@ -43,8 +43,16 @@ extension XtreamProvider {
                 extra["category_id"] = id
             }
         }
-        guard let list = try await api(action: "get_live_streams", extra: extra) as? [[String: Any]] else {
-            throw XtreamError.badResponse
+        let key = "\(providerID)|get_live_streams|\(extra["category_id"] ?? "all")"
+        let list: [[String: Any]]
+        if let hit = XtreamCache.shared.get(key) {
+            list = hit
+        } else {
+            guard let fresh = try await api(action: "get_live_streams", extra: extra) as? [[String: Any]] else {
+                throw XtreamError.badResponse
+            }
+            XtreamCache.shared.set(key, fresh)
+            list = fresh
         }
         let items: [[String: Any]] = list.compactMap { item in
             guard let id = Self.text(item["stream_id"]), let name = Self.text(item["name"]) else { return nil }

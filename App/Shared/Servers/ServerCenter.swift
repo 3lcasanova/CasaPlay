@@ -112,6 +112,14 @@ final class ServerCenter {
         }
     }
 
+    /// Loads the live categories and the first category's channels ahead of time, so the Live TV screen opens at once.
+    func warmLiveTV() async {
+        for server in xtreamServers() {
+            guard let names = try? await server.provider.liveCategoryNames() else { continue }
+            _ = try? await server.provider.liveChannels(category: names.first)
+        }
+    }
+
     func remove(_ id: UUID) {
         guard let idx = servers.firstIndex(where: { $0.id == id }) else { return }
         secrets.remove(servers[idx].secretKey)

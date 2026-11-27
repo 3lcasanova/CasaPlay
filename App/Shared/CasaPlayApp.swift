@@ -22,7 +22,10 @@ struct CasaPlayApp: App {
                 .environment(RecentChannels.shared)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
-                .task { await ServerCenter.shared.installPersonalServers() }
+                .task {
+                    await ServerCenter.shared.installPersonalServers()
+                    await ServerCenter.shared.warmLiveTV()
+                }
                 .task {
                     #if os(tvOS)
                     // Each time the app opens, ask tvOS to refresh the Top Shelf above the app row.
