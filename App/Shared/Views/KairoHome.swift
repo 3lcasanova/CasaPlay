@@ -73,7 +73,18 @@ struct KairoHome: View {
         .onChange(of: focusedHero) { _, newHero in
             updateLivePreview(for: newHero)
         }
-        .onDisappear { stopLivePlayer() }
+        .onChange(of: backdropURL) { _, url in app.homeBackdrop = url }
+        .onAppear { app.homeBackdrop = backdropURL }
+        .onDisappear {
+            stopLivePlayer()
+            app.homeBackdrop = nil
+        }
+    }
+
+    /// Films and shows fill the screen; a channel logo would look wrong stretched, so it keeps the plain background.
+    private var backdropURL: URL? {
+        let hero = focusedHero ?? defaultHero
+        return hero.imageIsLogo ? nil : hero.imageURL
     }
 
     // MARK: Live preview

@@ -68,6 +68,38 @@ struct KairoProgress: View {
 
 #if os(tvOS)
 
+/// A film's picture filling the screen, darkened so text stays readable. Changing the URL cross-fades.
+struct CinematicBackdrop: View {
+    let url: URL?
+
+    var body: some View {
+        ZStack {
+            if let url {
+                Color.clear
+                    .overlay {
+                        CachedAsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            }
+                        }
+                    }
+                    .clipped()
+                    .id(url)
+                    .transition(.opacity)
+                LinearGradient(
+                    stops: [.init(color: .black.opacity(0.50), location: 0),
+                            .init(color: .black.opacity(0.62), location: 0.45),
+                            .init(color: .black.opacity(0.92), location: 1)],
+                    startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.black.opacity(0.75), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.6), value: url)
+    }
+}
+
 // MARK: - Buttons
 
 /// A pill in the top bar: dark when idle, gold when it is the current screen, white when focused.

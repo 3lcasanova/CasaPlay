@@ -72,7 +72,14 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .focusSection()
         }
-        .background(KairoBackground())
+        .background {
+            ZStack {
+                KairoBackground()
+                if app.selectedSection == .home {
+                    CinematicBackdrop(url: app.homeBackdrop)
+                }
+            }
+        }
     }
     #endif
 

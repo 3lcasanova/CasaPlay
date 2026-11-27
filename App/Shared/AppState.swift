@@ -159,6 +159,8 @@ final class AppState {
     var activeProfileID: UUID {
         didSet { ProfileStore.saveActiveID(activeProfileID) }
     }
+    /// Apple TV Home: the picture of the poster in focus, drawn full screen behind everything.
+    var homeBackdrop: URL?
     var subtitleStyle = SubtitleStyle.load() {
         didSet { subtitleStyle.save() }
     }
