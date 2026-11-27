@@ -106,6 +106,7 @@ struct KairoHome: View {
         stopLivePlayer()
         var options: [String: Any] = [:]
         if !headers.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = headers }
+        if let agent = headers["User-Agent"] { options[AVURLAssetHTTPUserAgentKey] = agent }
         let asset = AVURLAsset(url: url, options: options.isEmpty ? nil : options)
         let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
         player.isMuted = true

@@ -224,6 +224,7 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
             // Stremio proxyHeaders: inject via AVURLAsset HTTP options (undocumented key).
             var options: [String: Any] = [:]
             options["AVURLAssetHTTPHeaderFieldsKey"] = headers
+            if let agent = headers["User-Agent"] { options[AVURLAssetHTTPUserAgentKey] = agent }
             let asset = AVURLAsset(url: url, options: options)
             playerItem = AVPlayerItem(asset: asset)
         } else {

@@ -57,12 +57,15 @@ extension XtreamProvider {
     }
 
     /// The playable link of a channel listed by `liveChannels`.
+    /// Many IPTV providers turn away Apple's default player identity but serve a VLC-style one.
+    static let playerHeaders = ["User-Agent": "VLC/3.0.20 LibVLC/3.0.20"]
+
     public func liveOption(for channelID: String, title: String) -> LiveStreamOption? {
         guard channelID.hasPrefix(XtreamLive.sourcePrefix) else { return nil }
         let id = String(channelID.dropFirst(XtreamLive.sourcePrefix.count))
         let base = Self.normalize(server).absoluteString
         guard let url = URL(string: "\(base)/live/\(Self.escape(login.username))/\(Self.escape(login.password))/\(id).m3u8")
         else { return nil }
-        return LiveStreamOption(id: channelID, title: title, url: url, headers: [:], container: .hls)
+        return LiveStreamOption(id: channelID, title: title, url: url, headers: Self.playerHeaders, container: .hls)
     }
 }
