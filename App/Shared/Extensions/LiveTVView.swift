@@ -667,7 +667,7 @@ struct LiveTVView: View {
             title: channel.name,
             runtimeSeconds: 0,
             file: MediaFileInfo(container: option.container, videoCodec: .h264),
-            sourceName: model.selected?.addonName ?? "Live TV",
+            sourceName: "Live TV",
             streamURL: option.url,
             streamHeaders: option.headers.isEmpty ? nil : option.headers
         )
