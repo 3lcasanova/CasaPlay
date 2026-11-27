@@ -73,6 +73,10 @@ struct KairoHome: View {
         .onChange(of: focusedHero) { _, newHero in
             updateLivePreview(for: newHero)
         }
+        .onChange(of: app.playing == nil) { _, idle in
+            // The full-screen player takes over, and many providers allow only one stream at a time.
+            if idle { updateLivePreview(for: focusedHero) } else { stopLivePlayer() }
+        }
         .onChange(of: backdropURL) { _, url in app.homeBackdrop = url }
         .onAppear { app.homeBackdrop = backdropURL }
         .onDisappear {
@@ -109,7 +113,8 @@ struct KairoHome: View {
         if let agent = headers["User-Agent"] { options[AVURLAssetHTTPUserAgentKey] = agent }
         let asset = AVURLAsset(url: url, options: options.isEmpty ? nil : options)
         let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-        player.isMuted = true
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        player.isMuted = false
         player.play()
         livePlayer = player
     }
