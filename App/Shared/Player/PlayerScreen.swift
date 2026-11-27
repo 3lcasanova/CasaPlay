@@ -13,16 +13,18 @@ struct PlayerScreen: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     let item: MediaItem
+    /// A live channel Apple's player couldn't open is retried with the Aether engine.
+    @State private var liveFallback = false
 
     var body: some View {
         let decision = app.router.decide(for: item.file)
         // Files Apple's player can't open, which the Aether player draws with its own controls.
-        let ownPlayer = decision.engine == .compatibility
+        let ownPlayer = decision.engine == .compatibility || liveFallback
 
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if decision.engine == .apple || decision.engine == .appleViaServerStream {
+            if !liveFallback && (decision.engine == .apple || decision.engine == .appleViaServerStream) {
                 if let url = item.streamURL {
                     AVPlayerControllerView(
                         url: url,
@@ -38,7 +40,8 @@ struct PlayerScreen: View {
                             app.updateProgress(id: item.id, seconds: seconds)
                         },
                         streamHeaders: item.streamHeaders,
-                        onEnded: { app.playNextEpisode(after: item) }
+                        onEnded: { app.playNextEpisode(after: item) },
+                        onFailed: item.sourceName == "Live TV" ? { liveFallback = true } : nil
                     )
                     .ignoresSafeArea()
                 } else {
@@ -204,6 +207,8 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
     var streamHeaders: [String: String]? = nil
     /// The video played to its end.
     var onEnded: (() -> Void)? = nil
+    /// Called instead of showing an error, so the caller can try another engine.
+    var onFailed: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onProgress: onProgress)
@@ -281,6 +286,7 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
         coordinator.onEnded = onEnded
         coordinator.watchForEnd(of: playerItem)
         coordinator.attach(player: player, tokens: [progressToken, subtitleToken])
+        coordinator.onFailed = onFailed
         coordinator.watchForFailure(of: playerItem, in: controller, isTorrent: url.scheme == TorrentResourceLoader.scheme)
 
         player.play()
@@ -349,6 +355,7 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
         private var statusObservation: NSKeyValueObservation?
         private var failureObserver: NSObjectProtocol?
         private var didReportFailure = false
+        var onFailed: (() -> Void)?
 
         /// Says why playback stopped. Without this a stream that can't be opened, or a torrent
         /// that stops sending data, just left a black screen.
@@ -357,6 +364,7 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
                 DispatchQueue.main.async {
                     guard let self, let controller, !self.didReportFailure else { return }
                     self.didReportFailure = true
+                    if let fallback = self.onFailed { fallback(); return }
                     // For a torrent the engine knows the real reason; AVPlayer only reports
                     // "The operation could not be completed".
                     let engineReason = self.torrentLoader?.lastFailureMessage
