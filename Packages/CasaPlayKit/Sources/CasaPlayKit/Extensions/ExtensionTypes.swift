@@ -114,61 +114,6 @@ public enum ProviderRole: String, Codable, CaseIterable, Sendable {
     public var label: String { self == .primary ? "Primary" : "Backup" }
 }
 
-/// One entry inside a repository, before installation.
-public struct RepositoryEntry: Identifiable, Equatable, Codable, Sendable {
-    public var id: String
-    public var name: String
-    public var version: String?
-    public var summary: String?
-    public var format: ExtensionFormat
-    /// Where the entry's manifest lives. Nil for unsupported formats.
-    public var manifestURL: URL?
-    public var compatibility: Compatibility
-}
-
-public struct ExtensionRepository: Identifiable, Equatable, Codable, Sendable {
-    public var id: String { url.absoluteString }
-    public var url: URL
-    public var name: String
-    public var format: ExtensionFormat
-    public var version: String?
-    public var entries: [RepositoryEntry]
-    public var lastRefreshed: Date?
-    public var lastError: String?
-}
-
-/// An installed add-on.
-public struct InstalledExtension: Identifiable, Equatable, Codable, Sendable {
-    public var id: String
-    public var format: ExtensionFormat
-    public var manifest: StremioManifest
-    /// Key into the secret store for the transport URL (it may contain account tokens).
-    public var secretKey: String
-    /// Host only, safe to show.
-    public var displaySource: String
-    public var repositoryURL: URL?
-    public var isEnabled: Bool
-    public var role: ProviderRole
-    public var priority: Int
-    public var installedAt: Date
-    public var updatedAt: Date
-    public var availableVersion: String?
-    public var health: ExtensionHealth
-    public var compatibility: Compatibility
-
-    public var name: String { manifest.name }
-    public var version: String { manifest.version }
-    public var capabilities: [ExtensionCapability] { manifest.capabilities }
-    /// Forwards to `manifest.handles(_:type:id:)`.
-    public func handles(_ resource: ExtensionCapability, type: String, id: String) -> Bool {
-        manifest.handles(resource, type: type, id: id)
-    }
-    public var updateAvailable: Bool {
-        guard let availableVersion else { return false }
-        return SemanticVersion(availableVersion) > SemanticVersion(manifest.version)
-    }
-}
-
 /// Lenient "1.2.10" comparison; non-numeric parts compare as 0.
 public struct SemanticVersion: Comparable, Sendable {
     let parts: [Int]

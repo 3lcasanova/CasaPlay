@@ -43,10 +43,6 @@ public struct ContentRequest: Equatable, Hashable, Sendable {
 public struct StreamCandidate: Identifiable, Equatable, Sendable {
     public enum Location: Equatable, Sendable {
         case http(URL, headers: [String: String])
-        case torrent(InfoHash, fileIndex: Int?, trackers: [URL])
-        /// An HTTPS link to a .torrent file. Its info hash is only known once the file has
-        /// been downloaded, which happens when the user picks it.
-        case torrentFile(URL)
         /// A link to the title on another service's website or app. Never played in CasaPlay;
         /// listed under "Where to watch".
         case external(URL)
@@ -87,15 +83,12 @@ public struct StreamCandidate: Identifiable, Equatable, Sendable {
     public var providerRole: ProviderRole
     public var providerPriority: Int
     public var location: Location
-    public var originalMagnet: String?
     public var label: String
     public var filename: String?
     public var advertised: AdvertisedQuality
     public var verification: VerificationState = .notChecked
     public var fetchedAt: Date
     public var bingeGroup: String?
-    /// How many peers (seeders) the add-on says a torrent has, read from its label. Nil when none is shown.
-    public var peers: Int?
 
     public init(id: String, providerID: String, providerName: String,
                 providerRole: ProviderRole, providerPriority: Int,
@@ -113,19 +106,6 @@ public struct StreamCandidate: Identifiable, Equatable, Sendable {
         self.advertised = advertised
         self.fetchedAt = fetchedAt
         self.bingeGroup = bingeGroup
-        self.peers = Self.peerCount(in: label)
-    }
-
-    /// Reads the peer count an add-on prints in its label: "👥 4331", "👤 12", "Seeders: 1,204" or "seeds 1.2k".
-    public static func peerCount(in label: String) -> Int? {
-        let pattern = #"(?:👥|👤|🌱|\b(?:seeders?|seeds?|peers?)\b)\s*[:=]?\s*\d+(?:[.,]\d+)*(?:[kK]\b)?"#
-        guard let range = label.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
-        let number = String(label[range].drop(while: { !$0.isNumber }))
-        if number.lowercased().hasSuffix("k") {
-            let value = Double(number.dropLast().replacingOccurrences(of: ",", with: ".")) ?? 0
-            return Int((value * 1000).rounded())
-        }
-        return Int(number.filter(\.isNumber))
     }
 
     /// Provider links often expire; re-resolve before playing after this long.
@@ -140,10 +120,6 @@ public struct StreamCandidate: Identifiable, Equatable, Sendable {
             var c = URLComponents(url: url, resolvingAgainstBaseURL: false)
             c?.fragment = nil
             return "http:" + (c?.string ?? url.absoluteString).lowercased()
-        case .torrent(let hash, let index, _):
-            return "bt:\(hash.hex):\(index ?? -1)"
-        case .torrentFile(let url):
-            return "btfile:" + url.absoluteString.lowercased()
         case .external(let url):
             return "ext:" + url.absoluteString.lowercased()
         case .unsupported:
@@ -164,88 +140,6 @@ public protocol StreamProvider: Sendable {
 /// Reads real quality from a stream.
 public protocol StreamProbe: Sendable {
     func probe(_ candidate: StreamCandidate) async -> VerificationState
-}
-
-// MARK: - Stremio add-ons as providers
-
-public struct StremioStreamProvider: StreamProvider {
-    public let providerID: String
-    public let name: String
-    public let role: ProviderRole
-    public let priority: Int
-    let manifest: StremioManifest
-    let client: StremioClient
-    let timeout: TimeInterval
-
-    public init(installed: InstalledExtension, client: StremioClient, timeout: TimeInterval = 12) {
-        self.providerID = installed.id
-        self.name = installed.name
-        self.role = installed.role
-        self.priority = installed.priority
-        self.manifest = installed.manifest
-        self.client = client
-        self.timeout = timeout
-    }
-
-    public func streams(for request: ContentRequest) async throws -> [StreamCandidate] {
-        guard manifest.handles(.stream, type: request.stremioType, id: request.stremioID) else { return [] }
-        let now = Date()
-        return try await client.streams(type: request.stremioType, id: request.stremioID, timeout: timeout)
-            .prefix(200).enumerated().map { index, s in
-                StreamCandidate(
-                    id: "\(providerID)#\(index)",
-                    providerID: providerID, providerName: name, providerRole: role, providerPriority: priority,
-                    location: Self.location(s),
-                    label: String(s.label.prefix(500)),
-                    filename: s.behaviorHints?.filename.map { String($0.prefix(300)) },
-                    advertised: AdvertisedQuality.parse([s.label, s.behaviorHints?.filename ?? ""].joined(separator: " "),
-                                                        size: s.behaviorHints?.videoSize),
-                    fetchedAt: now,
-                    bingeGroup: s.behaviorHints?.bingeGroup
-                )
-            }
-    }
-
-    static func location(_ s: StremioStream) -> StreamCandidate.Location {
-        if let text = s.url, let url = URL(string: text), let scheme = url.scheme?.lowercased() {
-            guard scheme == "https" || (scheme == "http" && URLPolicy.isLocal(url.host ?? "")) else {
-                return .unsupported(scheme == "http"
-                    ? "Plain HTTP streams from the internet are blocked by Apple's App Transport Security."
-                    : "Unsupported link type (\(scheme)).")
-            }
-            var headers: [String: String] = [:]
-            for (k, v) in s.behaviorHints?.proxyHeaders?.request ?? [:] where Self.allowedHeader(k) {
-                headers[k] = String(v.prefix(2000))
-            }
-            return .http(url, headers: headers)
-        }
-        if let hex = s.infoHash, let hash = InfoHash(hex: hex.lowercased()) {
-            // Torrents with no usable tracker still play: the engine falls back to public trackers.
-            let trackers = (s.sources ?? []).compactMap { src -> URL? in
-                guard src.hasPrefix("tracker:") else { return nil }
-                return URL(string: String(src.dropFirst("tracker:".count)))
-            }.filter { $0.host != nil && ["http", "https", "udp"].contains($0.scheme?.lowercased() ?? "") }
-            if let filename = s.behaviorHints?.filename,
-               ["mkv", "avi", "webm"].contains((filename as NSString).pathExtension.lowercased()) {
-                return .unsupported("This file format requires a compatibility player.")
-            }
-            return .torrent(hash, fileIndex: s.fileIdx, trackers: trackers)
-        }
-        if s.ytId != nil { return .unsupported("YouTube links can't be played in CasaPlay.") }
-        if let text = s.externalUrl {
-            // Only ordinary web links are kept; anything else could be an arbitrary app scheme.
-            if let url = URL(string: text), url.scheme?.lowercased() == "https", url.host != nil { return .external(url) }
-            return .unsupported("This opens an external website or app.")
-        }
-        return .unsupported("No playable link.")
-    }
-
-    /// Headers an add-on may ask for. Hop-by-hop and host headers are never forwarded.
-    static func allowedHeader(_ name: String) -> Bool {
-        let n = name.lowercased()
-        let blocked: Set<String> = ["host", "connection", "content-length", "transfer-encoding", "upgrade", "proxy-authorization", "te", "keep-alive"]
-        return !blocked.contains(n) && n.count < 100 && n.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
-    }
 }
 
 // MARK: - Matching
