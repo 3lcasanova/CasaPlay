@@ -12,7 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUNDLE_ID="com.casanova.CasaPlay"
+# Another developer team may already own the default ID: BUNDLE_ID="com.casanova.CasaPlay.mine" bash Scripts/install-ipad.sh
+BUNDLE_ID="${BUNDLE_ID:-com.casanova.CasaPlay}"
 APP="build-ipad/Build/Products/Release-iphoneos/CasaPlay.app"
 
 list="$(mktemp)"
@@ -75,15 +76,19 @@ if [ "$state" != "connected" ]; then
   echo "  (It shows as \"${state:-not connected}\". Unlock it and keep it awake if anything below fails.)"
 fi
 
-if command -v xcodegen >/dev/null 2>&1; then
+# The complete XcodeGen install (with its settings presets) wins over any other one on the PATH.
+XCODEGEN="$HOME/.local/xcodegen/xcodegen/bin/xcodegen"
+[ -x "$XCODEGEN" ] || XCODEGEN="$(command -v xcodegen || true)"
+if [ -n "$XCODEGEN" ]; then
   echo "• Preparing the project"
-  xcodegen generate >/dev/null
+  "$XCODEGEN" generate >/dev/null
 fi
 
 echo "• Building CasaPlay for iPad (the first build takes a few minutes)"
 xcodebuild -project CasaPlay.xcodeproj -scheme CasaPlay-iOS \
   -configuration Release -destination "platform=iOS,id=$udid" -derivedDataPath build-ipad \
-  -allowProvisioningUpdates -quiet build
+  -allowProvisioningUpdates -quiet \
+  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" ${DEVELOPMENT_TEAM:+DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM"} build
 
 if [ ! -d "$APP" ]; then
   echo "The build finished but $APP isn't there." >&2
