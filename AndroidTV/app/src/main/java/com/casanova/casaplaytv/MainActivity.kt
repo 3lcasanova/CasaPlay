@@ -11,10 +11,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,9 +59,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Section(val title: String) {
-    Home("Home"), LiveTv("TV & IPTV"), Movies("Movies"), Series("Series"), News("News"),
-    Sports("Sports"), Extensions("Extensions"), Servers("Servers"), Profile("Profile")
+private enum class Section(val title: String, val icon: ImageVector) {
+    Home("Home", Icons.Filled.Home),
+    LiveTv("TV & IPTV", Icons.Filled.PlayArrow),
+    Movies("Movies", Icons.Filled.List),
+    Series("Series", Icons.Filled.DateRange),
+    Connect("Extensions & Servers", Icons.Filled.Settings),
+    Profile("Profile", Icons.Filled.Person),
 }
 
 @Composable
@@ -81,45 +98,81 @@ private fun CasaApp(model: AppModel) {
         } else if (opened != null) {
             DetailScreen(model, opened, onPlay = { stream = it })
         } else {
-            Column(Modifier.fillMaxSize()) {
-                TopBar(section) { section = it }
-                LaunchedEffect(model.xtream) { model.refreshAccount() }
-                model.account?.let { account ->
-                    if (!account.active) {
-                        val ended = account.expires?.let {
-                            " on " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it * 1000))
-                        } ?: ""
-                        Notice("Your IPTV subscription is ${account.status.lowercase()}$ended. Renew it with your provider; channels and movies won't play until then.")
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(start = 64.dp, top = 18.dp)) {
+                    LaunchedEffect(model.xtream) { model.refreshAccount() }
+                    model.account?.let { account ->
+                        if (!account.active) {
+                            val ended = account.expires?.let {
+                                " on " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it * 1000))
+                            } ?: ""
+                            Notice("Your IPTV subscription is ${account.status.lowercase()}$ended. Renew it with your provider; channels and movies won't play until then.")
+                        }
+                    }
+                    when (section) {
+                        Section.Home -> HomeScreen(model, onPlay = play, onBackdrop = { backdrop = it }, onOpen = { detail = it }, onOpenGuide = { section = Section.LiveTv })
+                        Section.LiveTv -> LiveTvScreen(model, onPlay = play)
+                        Section.Movies -> BrowseScreen(model, isShow = false, onBackdrop = { backdrop = it }, onOpen = { detail = it })
+                        Section.Series -> BrowseScreen(model, isShow = true, onBackdrop = { backdrop = it }, onOpen = { detail = it })
+                        Section.Connect -> Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) { ExtensionsScreen(model) }
+                            Box(Modifier.weight(1f)) { ServersScreen(model) }
+                        }
+                        Section.Profile -> ProfileScreen(model)
                     }
                 }
-                when (section) {
-                    Section.Home -> HomeScreen(model, onPlay = play, onBackdrop = { backdrop = it }, onOpen = { detail = it }, onOpenGuide = { section = Section.LiveTv })
-                    Section.LiveTv -> LiveTvScreen(model, onPlay = play)
-                    Section.Movies -> BrowseScreen(model, isShow = false, onBackdrop = { backdrop = it }, onOpen = { detail = it })
-                    Section.Series -> BrowseScreen(model, isShow = true, onBackdrop = { backdrop = it }, onOpen = { detail = it })
-                    Section.News -> NewsScreen(model)
-                    Section.Sports -> SportsScreen(model)
-                    Section.Extensions -> ExtensionsScreen(model)
-                    Section.Servers -> ServersScreen(model)
-                    Section.Profile -> ProfileScreen(model)
-                }
+                SideMenu(section, Modifier.align(Alignment.CenterStart)) { section = it }
             }
         }
     }
 }
 
+/** A strip of icons that opens into a labelled menu while the remote is on it. */
 @Composable
-private fun TopBar(current: Section, onSelect: (Section) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 40.dp, top = 14.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun SideMenu(current: Section, modifier: Modifier = Modifier, onSelect: (Section) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val width by animateDpAsState(if (expanded) 210.dp else 64.dp, label = "menu")
+    Column(
+        modifier
+            .width(width)
+            .fillMaxHeight()
+            .onFocusChanged { expanded = it.hasFocus }
+            .background(Brush.horizontalGradient(listOf(Color(0xF50A0805), if (expanded) Color(0xD10A0805) else Color(0x990A0805))))
+            .padding(horizontal = 10.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("casaplay", color = Kairo.accent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 14.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 40.dp)) {
-            items(Section.values().toList()) { item ->
-                Pill(item.title, selected = item == current, onClick = { onSelect(item) })
-            }
-        }
+        Text(
+            if (expanded) "casaplay" else "c",
+            color = Kairo.accent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(start = 10.dp, bottom = 16.dp),
+        )
+        Section.values().forEach { item -> MenuItem(item, item == current, expanded) { onSelect(item) } }
+    }
+}
+
+@Composable
+private fun MenuItem(item: Section, selected: Boolean, expanded: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val tint = if (focused) Kairo.onWhite else Color.White
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(50))
+            .background(
+                when {
+                    focused -> Brush.horizontalGradient(listOf(Color.White, Color.White))
+                    selected -> Kairo.gradient
+                    else -> Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                }
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(item.icon, contentDescription = item.title, tint = tint, modifier = Modifier.size(22.dp))
+        if (expanded) Text(item.title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
