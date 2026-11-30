@@ -99,3 +99,49 @@ fun LivePlayer(
         update = { it.player = player },
     )
 }
+
+/** Plays a movie or episode link, with the usual transport controls (centre button shows them). */
+@OptIn(UnstableApi::class)
+@Composable
+fun VodPlayer(stream: StreamOption, modifier: Modifier = Modifier, onError: (String) -> Unit = {}) {
+    val context = LocalContext.current
+    val player = remember(stream.url) {
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(PLAYER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(stream.headers)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
+            .build()
+            .apply {
+                setMediaItem(MediaItem.fromUri(stream.url))
+                playWhenReady = true
+                prepare()
+            }
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                onError(error.message ?: "The stream could not be opened.")
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { PlayerView(it).apply {
+            useController = true
+            controllerShowTimeoutMs = 4_000
+            this.player = player
+            isFocusable = true
+            requestFocus()
+        } },
+        update = { it.player = player },
+    )
+}

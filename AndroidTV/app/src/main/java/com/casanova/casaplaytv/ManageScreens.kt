@@ -89,13 +89,6 @@ fun ServersScreen(model: AppModel) {
 
 private data class AddonInfo(val name: String?, val version: String?, val description: String?, val catalogs: Int, val error: String?)
 
-private fun manifestUrl(link: String): String {
-    var url = link.trim().replace("stremio://", "https://")
-    if (!url.contains("://")) url = "https://$url"
-    if (!url.substringBefore("?").endsWith("manifest.json")) url = url.trimEnd('/') + "/manifest.json"
-    return url
-}
-
 private suspend fun loadAddon(link: String): AddonInfo = withContext(Dispatchers.IO) {
     try {
         val json = JSONObject(fetch(manifestUrl(link)))

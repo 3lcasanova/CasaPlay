@@ -166,6 +166,22 @@ class TmdbClient(private val key: String) {
 
     suspend fun trending(type: String): List<TmdbTitle> = list("trending/$type/week", type == "tv")
 
+    /** Any TMDB answer as JSON, such as "tv/123" or "movie/55/external_ids". */
+    suspend fun json(path: String, extra: Map<String, String> = emptyMap()): JSONObject = withContext(Dispatchers.IO) {
+        val bearer = key.length > 40
+        val url = "https://api.themoviedb.org/3/$path".toHttpUrl().newBuilder()
+            .apply {
+                if (!bearer) addQueryParameter("api_key", key)
+                extra.forEach { (k, v) -> addQueryParameter(k, v) }
+            }
+            .build().toString()
+        JSONObject(fetch(url, if (bearer) mapOf("Authorization" to "Bearer $key") else emptyMap()))
+    }
+
+    /** The IMDb id add-ons are asked by. */
+    suspend fun imdbId(id: Int, isShow: Boolean): String? =
+        json("${if (isShow) "tv" else "movie"}/$id/external_ids").text("imdb_id")
+
     /** One TMDB list, such as "movie/popular" or "discover/tv". */
     suspend fun list(path: String, isShow: Boolean, extra: Map<String, String> = emptyMap()): List<TmdbTitle> =
         withContext(Dispatchers.IO) {
@@ -224,6 +240,14 @@ class AppModel(context: Context) {
         synchronized(asked) { asked.clear() }
     }
 
+    /** What the IPTV provider says about the login, so every screen can warn when it has ended. */
+    var account by mutableStateOf<AccountInfo?>(null)
+        private set
+
+    suspend fun refreshAccount() {
+        account = if (xtream.isConfigured) try { xtream.account() } catch (_: Exception) { null } else null
+    }
+
     var tonight by mutableStateOf<List<Game>>(emptyList())
         private set
     var news by mutableStateOf<List<NewsStory>>(emptyList())
@@ -252,15 +276,19 @@ class AppModel(context: Context) {
     fun setting(key: String, default: String): String = prefs.getString("setting.$key", default) ?: default
     fun saveSetting(key: String, value: String) { prefs.edit().putString("setting.$key", value).apply() }
 
-    /** Add-on links, one per line in the saved text. */
+    /** The saved add-on links. The first time, your own links from the keys file and the starter add-ons are added. */
     fun addonLinks(): List<String> {
-        if (!prefs.contains("addons")) {
-            val seed = BuildConfig.PERSONAL_ADDON_URL
-            if (seed.isNotBlank()) saveAddonLinks(listOf(seed))
+        val saved = (prefs.getString("addons", "") ?: "").split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (prefs.getInt("addonsSeed", 0) < 2) {
+            val own = BuildConfig.PERSONAL_ADDON_URL.split(Regex("\\s+")).filter { it.isNotBlank() }
+            val merged = (saved + own + STARTER_ADDONS).distinct()
+            saveAddonLinks(merged)
+            prefs.edit().putInt("addonsSeed", 2).apply()
+            return merged
         }
-        return (prefs.getString("addons", "") ?: "").lines().filter { it.isNotBlank() }
+        return saved
     }
-    fun saveAddonLinks(links: List<String>) { prefs.edit().putString("addons", links.joinToString("\n")).apply() }
+    fun saveAddonLinks(links: List<String>) { prefs.edit().putString("addons", links.joinToString(" ")).apply() }
     val recent = mutableStateListOf<Channel>().also { it.addAll(loadRecent()) }
     val guide = mutableStateMapOf<String, NowNext>()
 
@@ -305,3 +333,8 @@ class AppModel(context: Context) {
         }
     }
 }
+
+private val STARTER_ADDONS = listOf(
+    "https://opensubtitles-v3.strem.io/manifest.json",
+    "https://anime-kitsu.strem.fun/manifest.json",
+)

@@ -50,7 +50,7 @@ private sealed interface Hero {
 }
 
 @Composable
-fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?) -> Unit) {
+fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?) -> Unit, onOpen: (TmdbTitle) -> Unit) {
     var movies by remember { mutableStateOf<List<TmdbTitle>>(emptyList()) }
     var shows by remember { mutableStateOf<List<TmdbTitle>>(emptyList()) }
     var focused by remember { mutableStateOf<Hero?>(null) }
@@ -108,8 +108,8 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
                     }
                 }
             }
-            titleShelf("Trending movies", movies) { focused = Hero.OfTitle(it) }
-            titleShelf("Trending shows", shows) { focused = Hero.OfTitle(it) }
+            titleShelf("Trending movies", movies, onOpen) { focused = Hero.OfTitle(it) }
+            titleShelf("Trending shows", shows, onOpen) { focused = Hero.OfTitle(it) }
             if (model.recent.isEmpty() && movies.isEmpty()) {
                 item {
                     Text(
@@ -134,12 +134,12 @@ private fun LazyListScope.shelf(title: String, content: LazyListScope.() -> Unit
     }
 }
 
-private fun LazyListScope.titleShelf(title: String, titles: List<TmdbTitle>, onFocus: (TmdbTitle) -> Unit) {
+private fun LazyListScope.titleShelf(title: String, titles: List<TmdbTitle>, onOpen: (TmdbTitle) -> Unit, onFocus: (TmdbTitle) -> Unit) {
     if (titles.isEmpty()) return
     shelf(title) {
         items(titles, key = { it.id }) { item ->
             FocusCard(
-                onClick = { onFocus(item) },
+                onClick = { onOpen(item) },
                 onFocus = { onFocus(item) },
                 modifier = Modifier.width(100.dp).height(150.dp),
             ) {

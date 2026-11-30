@@ -62,7 +62,7 @@ private fun shelves(isShow: Boolean): List<Shelf> {
 }
 
 @Composable
-fun BrowseScreen(model: AppModel, isShow: Boolean, onBackdrop: (String?) -> Unit) {
+fun BrowseScreen(model: AppModel, isShow: Boolean, onBackdrop: (String?) -> Unit, onOpen: (TmdbTitle) -> Unit) {
     val options = remember(isShow) { shelves(isShow) }
     var selected by remember(isShow) { mutableStateOf(options.first()) }
     var titles by remember { mutableStateOf<List<TmdbTitle>>(emptyList()) }
@@ -103,7 +103,7 @@ fun BrowseScreen(model: AppModel, isShow: Boolean, onBackdrop: (String?) -> Unit
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(titles, key = { it.id }) { item ->
-                    FocusCard(onClick = { focused = item }, onFocus = { focused = item }, modifier = Modifier.fillMaxWidth().height(144.dp)) {
+                    FocusCard(onClick = { onOpen(item) }, onFocus = { focused = item }, modifier = Modifier.fillMaxWidth().height(144.dp)) {
                         Box(Modifier.fillMaxSize().background(Kairo.card))
                         AsyncImage(model = item.poster, contentDescription = item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         if (item.rating > 0) {

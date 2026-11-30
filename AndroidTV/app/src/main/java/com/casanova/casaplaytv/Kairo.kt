@@ -226,3 +226,15 @@ fun ScreenTitle(title: String, subtitle: String? = null) {
         if (subtitle != null) Text(subtitle, color = Kairo.secondary, fontSize = 13.sp)
     }
 }
+
+/** A gold-edged message under the top bar, such as "your subscription has ended". */
+@Composable
+fun Notice(text: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 4.dp)
+            .clip(shape).background(Kairo.card).border(1.dp, Kairo.accent, shape).padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
