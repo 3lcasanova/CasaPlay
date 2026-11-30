@@ -279,11 +279,11 @@ class AppModel(context: Context) {
     /** The saved add-on links. The first time, your own links from the keys file and the starter add-ons are added. */
     fun addonLinks(): List<String> {
         val saved = (prefs.getString("addons", "") ?: "").split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (prefs.getInt("addonsSeed", 0) < 2) {
+        if (prefs.getInt("addonsSeed", 0) < 3) {
             val own = BuildConfig.PERSONAL_ADDON_URL.split(Regex("\\s+")).filter { it.isNotBlank() }
             val merged = (saved + own + STARTER_ADDONS).distinct()
             saveAddonLinks(merged)
-            prefs.edit().putInt("addonsSeed", 2).apply()
+            prefs.edit().putInt("addonsSeed", 3).apply()
             return merged
         }
         return saved

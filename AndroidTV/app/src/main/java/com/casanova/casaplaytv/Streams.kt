@@ -57,7 +57,7 @@ object Streams {
             val text = listOf(item.optString("name"), item.optString("title"), item.optString("description"))
                 .filter { it.isNotBlank() }.joinToString(" · ").replace("\n", " ")
             // Notices that add-ons send in place of streams ("reconfigure", "add to liked") are not videos.
-            val noise = listOf("RE-CONFIGURE", "OBSOLETE", "Add to Liked", "[❌]", "SETUP REQUIRED")
+            val noise = listOf("RE-CONFIGURE", "OBSOLETE", "Add to Liked", "[❌]", "SETUP REQUIRED", "Donate to")
             if (noise.any { text.contains(it, ignoreCase = true) } || url.substringBefore("?").endsWith(".html")) return@mapNotNull null
             val headers = HashMap<String, String>()
             item.optJSONObject("behaviorHints")?.optJSONObject("proxyHeaders")?.optJSONObject("request")?.let { request ->
