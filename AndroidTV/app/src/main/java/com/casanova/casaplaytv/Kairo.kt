@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -169,5 +170,59 @@ fun ProgressLine(value: Float, modifier: Modifier = Modifier) {
 fun LiveBadge(modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(50)).background(Kairo.live).padding(horizontal = 8.dp, vertical = 2.dp)) {
         Text("LIVE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/** A line you type into. Select it with the remote to open the keyboard. */
+@Composable
+fun TextBox(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    password: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    androidx.compose.foundation.layout.Column(modifier) {
+        Text(label, color = Kairo.secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 3.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Kairo.accent),
+            visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation()
+                else androidx.compose.ui.text.input.VisualTransformation.None,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+                .clip(shape)
+                .background(Kairo.pill)
+                .border(if (focused) 2.dp else 0.dp, Kairo.accent, shape)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        )
+    }
+}
+
+/** A title and a row of choices, one of them selected. */
+@Composable
+fun OptionRow(title: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 10.dp)) {
+        Text(title, color = Kairo.secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            items(options) { option ->
+                Pill(option, selected = option == selected, onClick = { onSelect(option) })
+            }
+        }
+    }
+}
+
+/** A screen title with an optional second line under it. */
+@Composable
+fun ScreenTitle(title: String, subtitle: String? = null) {
+    androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 8.dp)) {
+        Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        if (subtitle != null) Text(subtitle, color = Kairo.secondary, fontSize = 13.sp)
     }
 }

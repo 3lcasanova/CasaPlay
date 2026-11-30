@@ -38,7 +38,7 @@ xcrun devicectl device process launch --device 00008110-001949863C21801E com.cas
 - Subtitle style persists in UserDefaults (`SubtitleStyle.load/save`).
 
 ## Android TV / Google TV (AndroidTV/)
-Kotlin + Jetpack Compose + Media3, package `com.casanova.casaplaytv`. Same black + gold look; screens: Home (ON NOW hero with live preview, recent channels, TMDB trending, cinematic backdrop) and Live TV (categories, channels, now/next). Streams use the VLC user agent and follow https-to-http redirects, `.ts` fallback.
+Kotlin + Jetpack Compose + Media3, package `com.casanova.casaplaytv`. Same black + gold look; sections match the iPhone app: Home (ON NOW hero, recent channels, Live & tonight, News briefing, trending, cinematic backdrop; no preview video), TV & IPTV, Movies, Series, News (grouped stories), Sports (ESPN, spoiler-free), Extensions (add-on links), Servers (IPTV login), Profile (name, subtitle choices). Movies/Series browse TMDB only; add-on streams are not played yet. Streams use the VLC user agent and follow https-to-http redirects, `.ts` fallback.
 - Keys: `bash Scripts/android-secrets.sh` writes git-ignored `AndroidTV/secrets.properties` from `Config/Secrets.xcconfig`. Never commit it or an APK built with it (the login is inside).
 - The cloud machine can build it: Android SDK in `/home/user/android-sdk` (cmdline-tools, platform 35, build-tools 35.0.0), `export ANDROID_HOME=/home/user/android-sdk; cd AndroidTV && ./gradlew --no-daemon :app:assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk`. CI: `.github/workflows/android.yml` (no keys in that APK).
 - Install: enable Developer options + ADB debugging (network) on the Google TV, `adb connect <tv-ip>:5555`, `adb install -r app-debug.apk`; or sideload with the Downloader app.

@@ -11,7 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,7 +46,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Section(val title: String) { Home("Home"), LiveTv("Live TV") }
+private enum class Section(val title: String) {
+    Home("Home"), LiveTv("TV & IPTV"), Movies("Movies"), Series("Series"), News("News"),
+    Sports("Sports"), Extensions("Extensions"), Servers("Servers"), Profile("Profile")
+}
 
 @Composable
 private fun CasaApp(model: AppModel) {
@@ -59,7 +65,8 @@ private fun CasaApp(model: AppModel) {
         playing = channel
     }
 
-    KairoBackground(if (section == Section.Home && playing == null) backdrop else null) {
+    val pictureSection = section == Section.Home || section == Section.Movies || section == Section.Series
+    KairoBackground(if (pictureSection && playing == null) backdrop else null) {
         val channel = playing
         if (channel != null) {
             PlayerScreen(channel, model)
@@ -69,6 +76,13 @@ private fun CasaApp(model: AppModel) {
                 when (section) {
                     Section.Home -> HomeScreen(model, onPlay = play, onBackdrop = { backdrop = it })
                     Section.LiveTv -> LiveTvScreen(model, onPlay = play)
+                    Section.Movies -> BrowseScreen(model, isShow = false, onBackdrop = { backdrop = it })
+                    Section.Series -> BrowseScreen(model, isShow = true, onBackdrop = { backdrop = it })
+                    Section.News -> NewsScreen(model)
+                    Section.Sports -> SportsScreen(model)
+                    Section.Extensions -> ExtensionsScreen(model)
+                    Section.Servers -> ServersScreen(model)
+                    Section.Profile -> ProfileScreen(model)
                 }
             }
         }
@@ -78,13 +92,14 @@ private fun CasaApp(model: AppModel) {
 @Composable
 private fun TopBar(current: Section, onSelect: (Section) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().padding(start = 40.dp, top = 14.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("casaplay", color = Kairo.accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 12.dp))
-        Section.values().forEach { item ->
-            Pill(item.title, selected = item == current, onClick = { onSelect(item) })
+        Text("casaplay", color = Kairo.accent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 14.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 40.dp)) {
+            items(Section.values().toList()) { item ->
+                Pill(item.title, selected = item == current, onClick = { onSelect(item) })
+            }
         }
     }
 }

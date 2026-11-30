@@ -28,6 +28,7 @@ android {
         buildConfigField("String", "XTREAM_USERNAME", "\"${secret("XTREAM_USERNAME")}\"")
         buildConfigField("String", "XTREAM_PASSWORD", "\"${secret("XTREAM_PASSWORD")}\"")
         buildConfigField("String", "TMDB_API_KEY", "\"${secret("TMDB_API_KEY")}\"")
+        buildConfigField("String", "PERSONAL_ADDON_URL", "\"${secret("PERSONAL_ADDON_URL")}\"")
     }
 
     buildFeatures {

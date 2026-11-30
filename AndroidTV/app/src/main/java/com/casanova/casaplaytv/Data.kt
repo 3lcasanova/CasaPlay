@@ -6,7 +6,10 @@ package com.casanova.casaplaytv
 
 import android.content.Context
 import android.util.Base64
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
@@ -24,6 +27,14 @@ import java.util.concurrent.TimeUnit
 data class Channel(val id: String, val name: String, val logo: String?)
 
 data class Category(val id: String, val name: String)
+
+data class AccountInfo(
+    val active: Boolean,
+    val status: String,
+    val expires: Long?,
+    val maxConnections: Int?,
+    val activeConnections: Int?,
+)
 
 data class Program(val title: String, val start: Long, val end: Long, val detail: String) {
     fun progress(nowSeconds: Long): Float =
@@ -51,8 +62,8 @@ private val http: OkHttpClient = OkHttpClient.Builder()
 /** The player name many IPTV providers expect; Apple-style or default names are often refused. */
 const val PLAYER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
 
-private fun fetch(url: String, headers: Map<String, String> = emptyMap()): String {
-    val request = Request.Builder().url(url).header("User-Agent", PLAYER_AGENT).apply {
+internal fun fetch(url: String, headers: Map<String, String> = emptyMap()): String {
+    val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) CasaPlay/0.1").apply {
         headers.forEach { (k, v) -> header(k, v) }
     }.build()
     http.newCall(request).execute().use { response ->
@@ -84,10 +95,24 @@ class XtreamClient(server: String, private val user: String, private val pass: S
                     extra.forEach { (k, v) -> addQueryParameter(k, v) }
                 }
                 .build()
-            val body = fetch(url.toString())
+            val body = fetch(url.toString(), mapOf("User-Agent" to PLAYER_AGENT))
             if (cacheSeconds > 0) synchronized(cache) { cache[key] = System.currentTimeMillis() to body }
             body
         }
+
+    /** Whether the login works, when it ends and how many streams it allows at once. */
+    suspend fun account(): AccountInfo {
+        val root = JSONObject(api(null))
+        val info = root.optJSONObject("user_info") ?: throw IOException("The server did not answer like an IPTV server.")
+        val expires = info.text("exp_date")?.toLongOrNull()
+        return AccountInfo(
+            active = info.text("auth") == "1" && info.text("status").equals("Active", ignoreCase = true),
+            status = info.text("status") ?: "Unknown",
+            expires = expires,
+            maxConnections = info.text("max_connections")?.toIntOrNull(),
+            activeConnections = info.text("active_cons")?.toIntOrNull(),
+        )
+    }
 
     suspend fun categories(): List<Category> {
         val array = JSONArray(api("get_live_categories", cacheSeconds = 600))
@@ -139,39 +164,103 @@ class XtreamClient(server: String, private val user: String, private val pass: S
 class TmdbClient(private val key: String) {
     val isConfigured: Boolean = key.isNotBlank()
 
-    suspend fun trending(type: String): List<TmdbTitle> = withContext(Dispatchers.IO) {
-        if (!isConfigured) return@withContext emptyList()
-        // A long key is the "read access token" and goes in a header; a short one is the classic API key.
-        val bearer = key.length > 40
-        val url = "https://api.themoviedb.org/3/trending/$type/week".toHttpUrl().newBuilder()
-            .apply { if (!bearer) addQueryParameter("api_key", key) }
-            .build().toString()
-        val body = fetch(url, if (bearer) mapOf("Authorization" to "Bearer $key") else emptyMap())
-        val results = JSONObject(body).optJSONArray("results") ?: return@withContext emptyList()
-        (0 until results.length()).mapNotNull { index ->
-            val item = results.getJSONObject(index)
-            val id = item.optInt("id", -1).takeIf { it > 0 } ?: return@mapNotNull null
-            val name = item.text("title") ?: item.text("name") ?: return@mapNotNull null
-            TmdbTitle(
-                id = id,
-                name = name,
-                overview = item.text("overview") ?: "",
-                poster = item.text("poster_path")?.let { "https://image.tmdb.org/t/p/w342$it" },
-                backdrop = item.text("backdrop_path")?.let { "https://image.tmdb.org/t/p/w1280$it" },
-                isShow = type == "tv",
-                rating = item.optDouble("vote_average", 0.0),
-                year = (item.text("release_date") ?: item.text("first_air_date"))?.take(4),
-            )
+    suspend fun trending(type: String): List<TmdbTitle> = list("trending/$type/week", type == "tv")
+
+    /** One TMDB list, such as "movie/popular" or "discover/tv". */
+    suspend fun list(path: String, isShow: Boolean, extra: Map<String, String> = emptyMap()): List<TmdbTitle> =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured) return@withContext emptyList()
+            // A long key is the "read access token" and goes in a header; a short one is the classic API key.
+            val bearer = key.length > 40
+            val url = "https://api.themoviedb.org/3/$path".toHttpUrl().newBuilder()
+                .apply {
+                    if (!bearer) addQueryParameter("api_key", key)
+                    extra.forEach { (k, v) -> addQueryParameter(k, v) }
+                }
+                .build().toString()
+            val body = fetch(url, if (bearer) mapOf("Authorization" to "Bearer $key") else emptyMap())
+            val results = JSONObject(body).optJSONArray("results") ?: return@withContext emptyList()
+            (0 until results.length()).mapNotNull { index ->
+                val item = results.getJSONObject(index)
+                val id = item.optInt("id", -1).takeIf { it > 0 } ?: return@mapNotNull null
+                val name = item.text("title") ?: item.text("name") ?: return@mapNotNull null
+                TmdbTitle(
+                    id = id,
+                    name = name,
+                    overview = item.text("overview") ?: "",
+                    poster = item.text("poster_path")?.let { "https://image.tmdb.org/t/p/w342$it" },
+                    backdrop = item.text("backdrop_path")?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                    isShow = isShow,
+                    rating = item.optDouble("vote_average", 0.0),
+                    year = (item.text("release_date") ?: item.text("first_air_date"))?.take(4),
+                )
+            }
         }
-    }
 }
 
 /** Everything the screens share. */
 class AppModel(context: Context) {
-    val xtream = XtreamClient(BuildConfig.XTREAM_SERVER, BuildConfig.XTREAM_USERNAME, BuildConfig.XTREAM_PASSWORD)
+    private val prefs = context.getSharedPreferences("casaplay", Context.MODE_PRIVATE)
+
+    /** The IPTV login typed on the Servers screen wins over the one built into the app. */
+    var xtream by mutableStateOf(
+        XtreamClient(
+            prefs.getString("xtream.server", null) ?: BuildConfig.XTREAM_SERVER,
+            prefs.getString("xtream.user", null) ?: BuildConfig.XTREAM_USERNAME,
+            prefs.getString("xtream.pass", null) ?: BuildConfig.XTREAM_PASSWORD,
+        )
+    )
+        private set
     val tmdb = TmdbClient(BuildConfig.TMDB_API_KEY)
 
-    private val prefs = context.getSharedPreferences("casaplay", Context.MODE_PRIVATE)
+    val loginServer: String get() = prefs.getString("xtream.server", null) ?: BuildConfig.XTREAM_SERVER
+    val loginUser: String get() = prefs.getString("xtream.user", null) ?: BuildConfig.XTREAM_USERNAME
+    val loginPass: String get() = prefs.getString("xtream.pass", null) ?: BuildConfig.XTREAM_PASSWORD
+
+    fun saveLogin(server: String, user: String, pass: String) {
+        prefs.edit().putString("xtream.server", server).putString("xtream.user", user).putString("xtream.pass", pass).apply()
+        xtream = XtreamClient(server, user, pass)
+        guide.clear()
+        synchronized(asked) { asked.clear() }
+    }
+
+    var tonight by mutableStateOf<List<Game>>(emptyList())
+        private set
+    var news by mutableStateOf<List<NewsStory>>(emptyList())
+        private set
+
+    suspend fun refreshTonight() {
+        try { tonight = Sports.tonight() } catch (_: Exception) {}
+    }
+
+    suspend fun refreshNews() {
+        try {
+            val stories = NewsFeeds.load()
+            if (stories.isNotEmpty()) news = stories
+        } catch (_: Exception) {}
+    }
+
+    var profileName by mutableStateOf(prefs.getString("profile", "El Casanova") ?: "El Casanova")
+        private set
+
+    fun saveProfileName(name: String) {
+        profileName = name
+        prefs.edit().putString("profile", name).apply()
+    }
+
+    /** Small saved choices such as the subtitle size. */
+    fun setting(key: String, default: String): String = prefs.getString("setting.$key", default) ?: default
+    fun saveSetting(key: String, value: String) { prefs.edit().putString("setting.$key", value).apply() }
+
+    /** Add-on links, one per line in the saved text. */
+    fun addonLinks(): List<String> {
+        if (!prefs.contains("addons")) {
+            val seed = BuildConfig.PERSONAL_ADDON_URL
+            if (seed.isNotBlank()) saveAddonLinks(listOf(seed))
+        }
+        return (prefs.getString("addons", "") ?: "").lines().filter { it.isNotBlank() }
+    }
+    fun saveAddonLinks(links: List<String>) { prefs.edit().putString("addons", links.joinToString("\n")).apply() }
     val recent = mutableStateListOf<Channel>().also { it.addAll(loadRecent()) }
     val guide = mutableStateMapOf<String, NowNext>()
 

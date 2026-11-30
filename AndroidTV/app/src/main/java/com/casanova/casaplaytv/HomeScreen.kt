@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
@@ -60,6 +59,11 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
         try { movies = model.tmdb.trending("movie") } catch (_: Exception) {}
         try { shows = model.tmdb.trending("tv") } catch (_: Exception) {}
     }
+    LaunchedEffect(Unit) {
+        model.refreshTonight()
+        model.refreshNews()
+    }
+    val spoilerFree = model.setting("spoilerFree", "off") == "on"
     LaunchedEffect(model.recent.size) {
         model.recent.take(8).forEach { model.loadGuide(it) }
     }
@@ -72,20 +76,8 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
     LaunchedEffect(backdrop) { onBackdrop(backdrop) }
     DisposableEffect(Unit) { onDispose { onBackdrop(null) } }
 
-    // The preview starts only once focus has rested on a channel for a moment, so scrolling past cards
-    // doesn't open a stream for each one (many providers allow only one at a time).
-    val heroChannel = (hero as? Hero.OfChannel)?.channel
-    var previewChannel by remember { mutableStateOf<Channel?>(null) }
-    LaunchedEffect(heroChannel?.id) {
-        previewChannel = null
-        if (heroChannel != null && model.xtream.isConfigured) {
-            delay(900)
-            previewChannel = heroChannel
-        }
-    }
-
     Column(Modifier.fillMaxSize()) {
-        HeroArea(hero, model, previewChannel, onPlay)
+        HeroArea(hero, model, onPlay)
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(top = 6.dp, bottom = 60.dp),
@@ -99,6 +91,20 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
                             onFocus = { focused = Hero.OfChannel(channel) },
                             modifier = Modifier.width(150.dp).height(98.dp),
                         ) { ChannelTile(channel, model.guide[channel.id]) }
+                    }
+                }
+            }
+            if (model.tonight.isNotEmpty()) {
+                shelf("Live & tonight") {
+                    items(model.tonight, key = { it.id }) { game ->
+                        FocusCard(onClick = {}, modifier = Modifier.width(230.dp)) { GameCard(game, spoilerFree, Modifier.fillMaxWidth()) }
+                    }
+                }
+            }
+            if (model.news.isNotEmpty()) {
+                shelf("News briefing") {
+                    items(model.news.take(10)) { story ->
+                        FocusCard(onClick = {}, modifier = Modifier.width(190.dp).height(150.dp)) { StoryCard(story, Modifier.fillMaxSize()) }
                     }
                 }
             }
@@ -179,12 +185,12 @@ fun ChannelTile(channel: Channel, nowNext: NowNext?) {
 }
 
 @Composable
-private fun HeroArea(hero: Hero?, model: AppModel, previewChannel: Channel?, onPlay: (Channel) -> Unit) {
+private fun HeroArea(hero: Hero?, model: AppModel, onPlay: (Channel) -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(206.dp).padding(horizontal = 40.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
             when (hero) {
                 is Hero.OfChannel -> {
@@ -217,7 +223,6 @@ private fun HeroArea(hero: Hero?, model: AppModel, previewChannel: Channel?, onP
                 }
             }
         }
-        PreviewCard(hero, model, previewChannel)
     }
 }
 
@@ -233,29 +238,5 @@ private fun HeroTitle(text: String) =
 private fun HeroBody(text: String) {
     if (text.isNotBlank()) {
         Text(text, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun PreviewCard(hero: Hero?, model: AppModel, previewChannel: Channel?) {
-    val shape = RoundedCornerShape(14.dp)
-    Box(Modifier.width(320.dp).height(180.dp).clip(shape).background(Kairo.card)) {
-        when {
-            previewChannel != null -> LivePlayer(
-                channel = previewChannel, xtream = model.xtream, muted = false, fill = true,
-                modifier = Modifier.fillMaxSize(),
-            )
-            hero is Hero.OfChannel -> if (hero.channel.logo != null) {
-                AsyncImage(
-                    model = hero.channel.logo, contentDescription = hero.channel.name,
-                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(30.dp),
-                )
-            }
-            hero is Hero.OfTitle -> AsyncImage(
-                model = hero.title.backdrop ?: hero.title.poster, contentDescription = hero.title.name,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (hero is Hero.OfChannel) LiveBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
     }
 }
