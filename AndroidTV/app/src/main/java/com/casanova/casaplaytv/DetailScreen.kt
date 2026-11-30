@@ -6,7 +6,9 @@ package com.casanova.casaplaytv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,14 +26,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private data class Episode(val number: Int, val name: String)
+private data class Episode(val number: Int, val name: String, val still: String?, val runtime: Int?, val airDate: String?)
 
 @Composable
 fun DetailScreen(model: AppModel, title: TmdbTitle, onPlay: (StreamOption) -> Unit) {
@@ -62,7 +69,16 @@ fun DetailScreen(model: AppModel, title: TmdbTitle, onPlay: (StreamOption) -> Un
         searched = false
         episodes = try {
             val array = model.tmdb.json("tv/${title.id}/season/$season").getJSONArray("episodes")
-            (0 until array.length()).map { Episode(array.getJSONObject(it).optInt("episode_number"), array.getJSONObject(it).optString("name")) }
+            (0 until array.length()).map {
+                val item = array.getJSONObject(it)
+                Episode(
+                    number = item.optInt("episode_number"),
+                    name = item.optString("name"),
+                    still = item.optString("still_path").takeIf { path -> path.isNotBlank() && path != "null" }?.let { path -> "https://image.tmdb.org/t/p/w300$path" },
+                    runtime = item.optInt("runtime", 0).takeIf { minutes -> minutes > 0 },
+                    airDate = item.optString("air_date").takeIf { date -> date.isNotBlank() && date != "null" },
+                )
+            }
         } catch (_: Exception) { emptyList() }
     }
     LaunchedEffect(imdb) {
@@ -85,21 +101,40 @@ fun DetailScreen(model: AppModel, title: TmdbTitle, onPlay: (StreamOption) -> Un
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 14.dp)) {
-        Text(title.name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            listOfNotNull(if (title.isShow) "TV Show" else "Movie", title.year, title.rating.takeIf { it > 0 }?.let { String.format("%.1f", it) }).joinToString("  ·  "),
-            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        )
-        Text(title.overview, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(560.dp).padding(vertical = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.width(96.dp).height(144.dp).clip(RoundedCornerShape(8.dp)).background(Kairo.card)) {
+                AsyncImage(model = title.poster, contentDescription = title.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Column {
+                Text(title.name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(if (title.isShow) "TV Show" else "Movie", title.year, title.rating.takeIf { it > 0 }?.let { String.format("%.1f", it) }).joinToString("  ·  "),
+                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                )
+                Text(title.overview, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(560.dp).padding(vertical = 6.dp))
+            }
+        }
+        Box(Modifier.height(8.dp))
 
         if (title.isShow && seasons.isNotEmpty()) {
             OptionRow("Season", seasons.map { "Season $it" }, "Season $season") { season = it.removePrefix("Season ").toInt() }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 items(episodes, key = { it.number }) { item ->
-                    FocusCard(onClick = { episode = item }, modifier = Modifier.width(150.dp)) {
-                        Column(Modifier.background(if (item == episode) Kairo.accentDeep else Kairo.card).padding(8.dp)) {
-                            Text("Episode ${item.number}", color = Kairo.accent.takeIf { item != episode } ?: Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text(item.name, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    FocusCard(onClick = { episode = item }, modifier = Modifier.width(168.dp)) {
+                        Column(Modifier.background(if (item == episode) Kairo.accentDeep else Kairo.card)) {
+                            Box(Modifier.fillMaxWidth().height(94.dp).background(Kairo.pill)) {
+                                AsyncImage(model = item.still, contentDescription = item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                Text(
+                                    "E${item.number}" + (item.runtime?.let { " · $it min" } ?: ""),
+                                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                        .clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
+                            Column(Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
+                                Text(item.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.airDate?.let { "Aired $it" } ?: "Air date unknown", color = Kairo.secondary, fontSize = 10.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
