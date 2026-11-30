@@ -1,0 +1,218 @@
+// CasaPlay · Designed by 𝐂𝓪sΔηⓞשα
+//
+// Data for the Android TV app: the IPTV (Xtream Codes) login, TMDB titles and the channels watched most recently.
+
+package com.casanova.casaplaytv
+
+import android.content.Context
+import android.util.Base64
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+data class Channel(val id: String, val name: String, val logo: String?)
+
+data class Category(val id: String, val name: String)
+
+data class Program(val title: String, val start: Long, val end: Long, val detail: String) {
+    fun progress(nowSeconds: Long): Float =
+        if (end <= start) 0f else ((nowSeconds - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+}
+
+data class NowNext(val now: Program?, val next: Program?)
+
+data class TmdbTitle(
+    val id: Int,
+    val name: String,
+    val overview: String,
+    val poster: String?,
+    val backdrop: String?,
+    val isShow: Boolean,
+    val rating: Double,
+    val year: String?,
+)
+
+private val http: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(45, TimeUnit.SECONDS)
+    .build()
+
+/** The player name many IPTV providers expect; Apple-style or default names are often refused. */
+const val PLAYER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
+
+private fun fetch(url: String, headers: Map<String, String> = emptyMap()): String {
+    val request = Request.Builder().url(url).header("User-Agent", PLAYER_AGENT).apply {
+        headers.forEach { (k, v) -> header(k, v) }
+    }.build()
+    http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw IOException("Server answered ${response.code}")
+        return response.body?.string() ?: throw IOException("Empty answer")
+    }
+}
+
+private fun JSONObject.text(key: String): String? =
+    if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotBlank() } else null
+
+class XtreamClient(server: String, private val user: String, private val pass: String) {
+    val base: String = server.trim().let { if (it.contains("://")) it else "https://$it" }.trimEnd('/')
+    val isConfigured: Boolean = server.isNotBlank() && user.isNotBlank() && pass.isNotBlank()
+
+    private val cache = HashMap<String, Pair<Long, String>>()
+
+    private suspend fun api(action: String?, extra: Map<String, String> = emptyMap(), cacheSeconds: Int = 0): String =
+        withContext(Dispatchers.IO) {
+            val key = "$action|${extra.entries.sortedBy { it.key }}"
+            synchronized(cache) {
+                cache[key]?.let { (at, body) -> if (System.currentTimeMillis() - at < cacheSeconds * 1000L) return@withContext body }
+            }
+            val url = "$base/player_api.php".toHttpUrl().newBuilder()
+                .addQueryParameter("username", user)
+                .addQueryParameter("password", pass)
+                .apply {
+                    if (action != null) addQueryParameter("action", action)
+                    extra.forEach { (k, v) -> addQueryParameter(k, v) }
+                }
+                .build()
+            val body = fetch(url.toString())
+            if (cacheSeconds > 0) synchronized(cache) { cache[key] = System.currentTimeMillis() to body }
+            body
+        }
+
+    suspend fun categories(): List<Category> {
+        val array = JSONArray(api("get_live_categories", cacheSeconds = 600))
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.getJSONObject(index)
+            val id = item.text("category_id") ?: return@mapNotNull null
+            val name = item.text("category_name") ?: return@mapNotNull null
+            Category(id, name)
+        }
+    }
+
+    suspend fun channels(categoryId: String): List<Channel> {
+        val array = JSONArray(api("get_live_streams", mapOf("category_id" to categoryId), cacheSeconds = 600))
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.getJSONObject(index)
+            val id = item.text("stream_id") ?: return@mapNotNull null
+            val name = item.text("name") ?: return@mapNotNull null
+            Channel(id, name, item.text("stream_icon"))
+        }
+    }
+
+    suspend fun nowNext(streamId: String): NowNext {
+        val root = JSONObject(api("get_short_epg", mapOf("stream_id" to streamId, "limit" to "3")))
+        val array = root.optJSONArray("epg_listings") ?: return NowNext(null, null)
+        val programs = (0 until array.length()).mapNotNull { index ->
+            val item = array.getJSONObject(index)
+            val start = item.text("start_timestamp")?.toLongOrNull() ?: return@mapNotNull null
+            val end = item.text("stop_timestamp")?.toLongOrNull() ?: return@mapNotNull null
+            Program(decode(item.text("title")), start, end, decode(item.text("description")))
+        }.sortedBy { it.start }
+        val now = System.currentTimeMillis() / 1000
+        val current = programs.firstOrNull { it.start <= now && now < it.end }
+        val upcoming = programs.firstOrNull { it.start >= (current?.end ?: now) }
+        return NowNext(current, upcoming)
+    }
+
+    private fun decode(value: String?): String =
+        if (value == null) "" else try {
+            String(Base64.decode(value, Base64.DEFAULT), Charsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            value
+        }
+
+    private fun escape(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    fun liveUrl(id: String, extension: String = "m3u8") = "$base/live/${escape(user)}/${escape(pass)}/$id.$extension"
+}
+
+class TmdbClient(private val key: String) {
+    val isConfigured: Boolean = key.isNotBlank()
+
+    suspend fun trending(type: String): List<TmdbTitle> = withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext emptyList()
+        // A long key is the "read access token" and goes in a header; a short one is the classic API key.
+        val bearer = key.length > 40
+        val url = "https://api.themoviedb.org/3/trending/$type/week".toHttpUrl().newBuilder()
+            .apply { if (!bearer) addQueryParameter("api_key", key) }
+            .build().toString()
+        val body = fetch(url, if (bearer) mapOf("Authorization" to "Bearer $key") else emptyMap())
+        val results = JSONObject(body).optJSONArray("results") ?: return@withContext emptyList()
+        (0 until results.length()).mapNotNull { index ->
+            val item = results.getJSONObject(index)
+            val id = item.optInt("id", -1).takeIf { it > 0 } ?: return@mapNotNull null
+            val name = item.text("title") ?: item.text("name") ?: return@mapNotNull null
+            TmdbTitle(
+                id = id,
+                name = name,
+                overview = item.text("overview") ?: "",
+                poster = item.text("poster_path")?.let { "https://image.tmdb.org/t/p/w342$it" },
+                backdrop = item.text("backdrop_path")?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                isShow = type == "tv",
+                rating = item.optDouble("vote_average", 0.0),
+                year = (item.text("release_date") ?: item.text("first_air_date"))?.take(4),
+            )
+        }
+    }
+}
+
+/** Everything the screens share. */
+class AppModel(context: Context) {
+    val xtream = XtreamClient(BuildConfig.XTREAM_SERVER, BuildConfig.XTREAM_USERNAME, BuildConfig.XTREAM_PASSWORD)
+    val tmdb = TmdbClient(BuildConfig.TMDB_API_KEY)
+
+    private val prefs = context.getSharedPreferences("casaplay", Context.MODE_PRIVATE)
+    val recent = mutableStateListOf<Channel>().also { it.addAll(loadRecent()) }
+    val guide = mutableStateMapOf<String, NowNext>()
+
+    private val asked = HashMap<String, Long>()
+    private val gate = Semaphore(4)
+
+    private fun loadRecent(): List<Channel> = try {
+        val array = JSONArray(prefs.getString("recent", "[]"))
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            Channel(item.getString("id"), item.getString("name"), item.text("logo"))
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    fun record(channel: Channel) {
+        recent.removeAll { it.id == channel.id }
+        recent.add(0, channel)
+        while (recent.size > 12) recent.removeAt(recent.lastIndex)
+        val array = JSONArray()
+        recent.forEach { c ->
+            array.put(JSONObject().put("id", c.id).put("name", c.name).put("logo", c.logo ?: JSONObject.NULL))
+        }
+        prefs.edit().putString("recent", array.toString()).apply()
+    }
+
+    /** What is on a channel now and next. At most four lookups run together, and a channel is asked again after five minutes. */
+    suspend fun loadGuide(channel: Channel) {
+        val now = System.currentTimeMillis()
+        synchronized(asked) {
+            val last = asked[channel.id]
+            if (last != null && now - last < 300_000) return
+            asked[channel.id] = now
+        }
+        gate.withPermit {
+            try {
+                guide[channel.id] = xtream.nowNext(channel.id)
+            } catch (_: Exception) {
+                synchronized(asked) { asked.remove(channel.id) }
+            }
+        }
+    }
+}

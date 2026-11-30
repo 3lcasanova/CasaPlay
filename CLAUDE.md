@@ -36,3 +36,9 @@ xcrun devicectl device process launch --device 00008110-001949863C21801E com.cas
 - IPTV (Xtream, mybunny.tv) login comes from Secrets.xcconfig and is re-added at every launch if missing (`ServerCenter.installPersonalServers`). Live streams need the VLC User-Agent (`XtreamProvider.playerHeaders`); Apple's player plays them, Aether is the fallback. Channel lists are cached 10 minutes and warmed at launch.
 - tvOS UI: top pill bar (`KairoTopBar`), section content is a `.focusSection()`, palette in `Design/Kairo.swift` (black + gold `#f0a040`, matches the app icon).
 - Subtitle style persists in UserDefaults (`SubtitleStyle.load/save`).
+
+## Android TV / Google TV (AndroidTV/)
+Kotlin + Jetpack Compose + Media3, package `com.casanova.casaplaytv`. Same black + gold look; screens: Home (ON NOW hero with live preview, recent channels, TMDB trending, cinematic backdrop) and Live TV (categories, channels, now/next). Streams use the VLC user agent and follow https-to-http redirects, `.ts` fallback.
+- Keys: `bash Scripts/android-secrets.sh` writes git-ignored `AndroidTV/secrets.properties` from `Config/Secrets.xcconfig`. Never commit it or an APK built with it (the login is inside).
+- The cloud machine can build it: Android SDK in `/home/user/android-sdk` (cmdline-tools, platform 35, build-tools 35.0.0), `export ANDROID_HOME=/home/user/android-sdk; cd AndroidTV && ./gradlew --no-daemon :app:assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk`. CI: `.github/workflows/android.yml` (no keys in that APK).
+- Install: enable Developer options + ADB debugging (network) on the Google TV, `adb connect <tv-ip>:5555`, `adb install -r app-debug.apk`; or sideload with the Downloader app.

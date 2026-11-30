@@ -24,3 +24,11 @@ Config/Secrets.xcconfig
 companion/.bridge-token
 companion/nihonsub.log
 companion/nihonsub/
+
+# Android TV: private keys and local build files
+AndroidTV/secrets.properties
+AndroidTV/local.properties
+AndroidTV/.gradle/
+AndroidTV/build/
+AndroidTV/app/build/
+*.apk
