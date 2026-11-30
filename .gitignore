@@ -32,3 +32,7 @@ AndroidTV/.gradle/
 AndroidTV/build/
 AndroidTV/app/build/
 *.apk
+
+AndroidTV/release.jks
+AndroidTV/keystore.properties
+AndroidTV/.kotlin/

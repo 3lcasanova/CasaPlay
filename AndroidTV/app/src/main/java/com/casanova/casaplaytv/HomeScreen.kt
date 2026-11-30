@@ -50,14 +50,23 @@ private sealed interface Hero {
 }
 
 @Composable
-fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?) -> Unit, onOpen: (TmdbTitle) -> Unit) {
+fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?) -> Unit, onOpen: (TmdbTitle) -> Unit, onOpenGuide: () -> Unit) {
     var movies by remember { mutableStateOf<List<TmdbTitle>>(emptyList()) }
     var shows by remember { mutableStateOf<List<TmdbTitle>>(emptyList()) }
     var focused by remember { mutableStateOf<Hero?>(null) }
+    var more by remember { mutableStateOf<List<Pair<String, List<TmdbTitle>>>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         try { movies = model.tmdb.trending("movie") } catch (_: Exception) {}
         try { shows = model.tmdb.trending("tv") } catch (_: Exception) {}
+        val extra = listOf(
+            "Popular movies" to ("movie/popular" to false), "Top rated movies" to ("movie/top_rated" to false),
+            "Top rated shows" to ("tv/top_rated" to true), "On TV tonight" to ("tv/airing_today" to true),
+            "Now playing" to ("movie/now_playing" to false), "Coming soon" to ("movie/upcoming" to false),
+        )
+        for ((name, spec) in extra) {
+            try { more = more + (name to model.tmdb.list(spec.first, spec.second)) } catch (_: Exception) {}
+        }
     }
     LaunchedEffect(Unit) {
         model.refreshTonight()
@@ -77,7 +86,7 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
     DisposableEffect(Unit) { onDispose { onBackdrop(null) } }
 
     Column(Modifier.fillMaxSize()) {
-        HeroArea(hero, model, onPlay)
+        HeroArea(hero, model, onPlay, onOpenGuide)
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(top = 6.dp, bottom = 60.dp),
@@ -89,7 +98,8 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
                         FocusCard(
                             onClick = { onPlay(channel) },
                             onFocus = { focused = Hero.OfChannel(channel) },
-                            modifier = Modifier.width(150.dp).height(98.dp),
+                            onLongClick = { model.toggleFavorite(channel) },
+                            modifier = Modifier.width(150.dp).height(108.dp),
                         ) { ChannelTile(channel, model.guide[channel.id]) }
                     }
                 }
@@ -110,6 +120,7 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
             }
             titleShelf("Trending movies", movies, onOpen) { focused = Hero.OfTitle(it) }
             titleShelf("Trending shows", shows, onOpen) { focused = Hero.OfTitle(it) }
+            more.forEach { (name, list) -> titleShelf(name, list, onOpen) { focused = Hero.OfTitle(it) } }
             if (model.recent.isEmpty() && movies.isEmpty()) {
                 item {
                     Text(
@@ -179,13 +190,14 @@ fun ChannelTile(channel: Channel, nowNext: NowNext?) {
         Text(channel.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val now = nowNext?.now
         Text(now?.title ?: " ", color = Kairo.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(nowNext?.next?.let { "Next: " + it.title } ?: " ", color = Kairo.secondary.copy(alpha = 0.8f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
         if (now != null) ProgressLine(now.progress(System.currentTimeMillis() / 1000))
     }
 }
 
 @Composable
-private fun HeroArea(hero: Hero?, model: AppModel, onPlay: (Channel) -> Unit) {
+private fun HeroArea(hero: Hero?, model: AppModel, onPlay: (Channel) -> Unit, onOpenGuide: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(206.dp).padding(horizontal = 40.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -204,7 +216,10 @@ private fun HeroArea(hero: Hero?, model: AppModel, onPlay: (Channel) -> Unit) {
                     if (now != null) ProgressLine(now.progress(System.currentTimeMillis() / 1000), Modifier.width(260.dp))
                     HeroBody(now?.detail ?: "")
                     Spacer(Modifier.weight(1f))
-                    ActionButton("Watch", primary = true) { onPlay(hero.channel) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActionButton("Watch", primary = true) { onPlay(hero.channel) }
+                        ActionButton("Open guide", primary = false) { onOpenGuide() }
+                    }
                 }
                 is Hero.OfTitle -> {
                     Label("TRENDING")

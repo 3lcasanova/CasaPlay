@@ -3,6 +3,7 @@
 Creator name to use in apps and projects: 𝐂𝓪sΔηⓞשα. SwiftUI media player and daily hub for tvOS, iOS and iPadOS.
 
 ## Working rules
+- ALWAYS show the user a mock-up (an image of the screen) FIRST for any new or changed UI, and wait for their OK before building, pushing or sending an app/APK. Never build UI first.
 - Cloud sessions have no Swift toolchain. CI (GitHub Actions, macOS) is the compiler: push, then `gh run list --branch version/v1.15-aether-trailers`. Rerun cancelled jobs with `gh run rerun <id> --failed`.
 - Branch: `version/v1.15-aether-trailers` (cloud checkout is `v115`: `git push -q origin v115:version/v1.15-aether-trailers`).
 - Never commit or print `Config/Secrets.xcconfig` (git-ignored: TMDB/TVDB/OMDb/OpenSubtitles keys, Xtream login, add-on link). On the Mac it lives at `~/Developer/CasaPlay/Config/Secrets.xcconfig`; never touch it.

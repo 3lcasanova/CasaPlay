@@ -93,7 +93,7 @@ private fun CasaApp(model: AppModel) {
                     }
                 }
                 when (section) {
-                    Section.Home -> HomeScreen(model, onPlay = play, onBackdrop = { backdrop = it }, onOpen = { detail = it })
+                    Section.Home -> HomeScreen(model, onPlay = play, onBackdrop = { backdrop = it }, onOpen = { detail = it }, onOpenGuide = { section = Section.LiveTv })
                     Section.LiveTv -> LiveTvScreen(model, onPlay = play)
                     Section.Movies -> BrowseScreen(model, isShow = false, onBackdrop = { backdrop = it }, onOpen = { detail = it })
                     Section.Series -> BrowseScreen(model, isShow = true, onBackdrop = { backdrop = it }, onOpen = { detail = it })

@@ -305,6 +305,25 @@ class AppModel(context: Context) {
         emptyList()
     }
 
+    val favorites = mutableStateListOf<Channel>().also { list ->
+        try {
+            val array = JSONArray(prefs.getString("favorites", "[]"))
+            (0 until array.length()).forEach { index ->
+                val item = array.getJSONObject(index)
+                list.add(Channel(item.getString("id"), item.getString("name"), item.text("logo")))
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun isFavorite(channel: Channel) = favorites.any { it.id == channel.id }
+
+    fun toggleFavorite(channel: Channel) {
+        if (isFavorite(channel)) favorites.removeAll { it.id == channel.id } else favorites.add(channel)
+        val array = JSONArray()
+        favorites.forEach { c -> array.put(JSONObject().put("id", c.id).put("name", c.name).put("logo", c.logo ?: JSONObject.NULL)) }
+        prefs.edit().putString("favorites", array.toString()).apply()
+    }
+
     fun record(channel: Channel) {
         recent.removeAll { it.id == channel.id }
         recent.add(0, channel)

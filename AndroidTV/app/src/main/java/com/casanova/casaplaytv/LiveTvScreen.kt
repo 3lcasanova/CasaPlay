@@ -43,6 +43,8 @@ fun LiveTvScreen(model: AppModel, onPlay: (Channel) -> Unit) {
     var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!model.xtream.isConfigured) {
@@ -93,21 +95,30 @@ fun LiveTvScreen(model: AppModel, onPlay: (Channel) -> Unit) {
                 selected?.name ?: "Live TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
+            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill("All Channels", selected = !favoritesOnly, onClick = { favoritesOnly = false })
+                Pill("Favorites (${model.favorites.size})", selected = favoritesOnly, onClick = { favoritesOnly = true })
+                TextBox("", search, { search = it }, Modifier.width(220.dp))
+            }
+            val shown = (if (favoritesOnly) model.favorites.toList() else channels)
+                .filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }
             when {
-                error != null && channels.isEmpty() -> Text(error ?: "", color = Kairo.secondary, fontSize = 14.sp)
-                loading -> Text("Loading channels…", color = Kairo.secondary, fontSize = 14.sp)
-                channels.isEmpty() -> Text("No channels in this category.", color = Kairo.secondary, fontSize = 14.sp)
+                favoritesOnly && shown.isEmpty() -> Text("Press and hold a channel, then it joins your favorites.", color = Kairo.secondary, fontSize = 14.sp)
+                !favoritesOnly && error != null && channels.isEmpty() -> Text(error ?: "", color = Kairo.secondary, fontSize = 14.sp)
+                !favoritesOnly && loading -> Text("Loading channels…", color = Kairo.secondary, fontSize = 14.sp)
+                shown.isEmpty() -> Text("No channels found.", color = Kairo.secondary, fontSize = 14.sp)
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(150.dp),
                     contentPadding = PaddingValues(bottom = 60.dp, top = 4.dp, start = 4.dp, end = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(channels, key = { it.id }) { channel ->
+                    items(shown, key = { it.id }) { channel ->
                         LaunchedEffect(channel.id) { model.loadGuide(channel) }
                         FocusCard(
                             onClick = { onPlay(channel) },
-                            modifier = Modifier.fillMaxWidth().height(98.dp),
+                            onLongClick = { model.toggleFavorite(channel) },
+                            modifier = Modifier.fillMaxWidth().height(108.dp),
                         ) { ChannelTile(channel, model.guide[channel.id]) }
                     }
                 }

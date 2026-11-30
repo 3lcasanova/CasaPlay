@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -134,11 +135,13 @@ fun ActionButton(text: String, primary: Boolean, onClick: () -> Unit) {
 }
 
 /** A card with a white ring and a lift on focus. [onFocus] runs when it gets focus, so the hero can follow it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FocusCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFocus: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -153,7 +156,7 @@ fun FocusCard(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .border(if (focused) 3.dp else 0.dp, Color.White, shape)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         content = content,
     )
 }
