@@ -278,9 +278,11 @@ class AppModel(context: Context) {
 
     /** The saved add-on links. The first time, your own links from the keys file and the starter add-ons are added. */
     fun addonLinks(): List<String> {
-        val saved = (prefs.getString("addons", "") ?: "").split(Regex("\\s+")).filter { it.isNotBlank() }
+        // Comet's saved setup is obsolete (it asks to be reconfigured), so it is left out.
+        fun usable(link: String) = "comet.elfhosted.com" !in link
+        val saved = (prefs.getString("addons", "") ?: "").split(Regex("\\s+")).filter { it.isNotBlank() && usable(it) }
         if (prefs.getInt("addonsSeed", 0) < 3) {
-            val own = BuildConfig.PERSONAL_ADDON_URL.split(Regex("\\s+")).filter { it.isNotBlank() }
+            val own = BuildConfig.PERSONAL_ADDON_URL.split(Regex("\\s+")).filter { it.isNotBlank() && usable(it) }
             val merged = (saved + own + STARTER_ADDONS).distinct()
             saveAddonLinks(merged)
             prefs.edit().putInt("addonsSeed", 3).apply()

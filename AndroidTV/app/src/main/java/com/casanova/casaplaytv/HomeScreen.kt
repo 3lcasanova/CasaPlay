@@ -68,11 +68,6 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
             try { more = more + (name to model.tmdb.list(spec.first, spec.second)) } catch (_: Exception) {}
         }
     }
-    LaunchedEffect(Unit) {
-        model.refreshTonight()
-        model.refreshNews()
-    }
-    val spoilerFree = model.setting("spoilerFree", "off") == "on"
     LaunchedEffect(model.recent.size) {
         model.recent.take(8).forEach { model.loadGuide(it) }
     }
@@ -101,20 +96,6 @@ fun HomeScreen(model: AppModel, onPlay: (Channel) -> Unit, onBackdrop: (String?)
                             onLongClick = { model.toggleFavorite(channel) },
                             modifier = Modifier.width(150.dp).height(108.dp),
                         ) { ChannelTile(channel, model.guide[channel.id]) }
-                    }
-                }
-            }
-            if (model.tonight.isNotEmpty()) {
-                shelf("Live & tonight") {
-                    items(model.tonight, key = { it.id }) { game ->
-                        FocusCard(onClick = {}, modifier = Modifier.width(230.dp)) { GameCard(game, spoilerFree, Modifier.fillMaxWidth()) }
-                    }
-                }
-            }
-            if (model.news.isNotEmpty()) {
-                shelf("News briefing") {
-                    items(model.news.take(10)) { story ->
-                        FocusCard(onClick = {}, modifier = Modifier.width(190.dp).height(150.dp)) { StoryCard(story, Modifier.fillMaxSize()) }
                     }
                 }
             }

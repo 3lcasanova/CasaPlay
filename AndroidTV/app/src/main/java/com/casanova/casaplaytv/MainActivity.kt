@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -64,8 +63,7 @@ private enum class Section(val title: String, val icon: ImageVector) {
     LiveTv("TV & IPTV", Icons.Filled.PlayArrow),
     Movies("Movies", Icons.Filled.List),
     Series("Series", Icons.Filled.DateRange),
-    Connect("Extensions & Servers", Icons.Filled.Settings),
-    Profile("Profile", Icons.Filled.Person),
+    Settings("Settings", Icons.Filled.Settings),
 }
 
 @Composable
@@ -114,11 +112,7 @@ private fun CasaApp(model: AppModel) {
                         Section.LiveTv -> LiveTvScreen(model, onPlay = play)
                         Section.Movies -> BrowseScreen(model, isShow = false, onBackdrop = { backdrop = it }, onOpen = { detail = it })
                         Section.Series -> BrowseScreen(model, isShow = true, onBackdrop = { backdrop = it }, onOpen = { detail = it })
-                        Section.Connect -> Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f)) { ExtensionsScreen(model) }
-                            Box(Modifier.weight(1f)) { ServersScreen(model) }
-                        }
-                        Section.Profile -> ProfileScreen(model)
+                        Section.Settings -> SettingsScreen(model)
                     }
                 }
                 SideMenu(section, Modifier.align(Alignment.CenterStart)) { section = it }
