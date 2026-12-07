@@ -64,7 +64,7 @@ workflows:
     environment:
       xcode: latest
       vars:
-        APPLE_PLATFORM: TVOS
+        APPLE_PLATFORM: TV_OS
         PROFILE_TYPE: TVOS_APP_STORE
         BUNDLE_IDS: "com.casanova.CasaPlay com.casanova.CasaPlay.TopShelf"
     scripts:
