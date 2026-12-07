@@ -27,7 +27,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     # Apple developer team used to sign for real devices.
-    DEVELOPMENT_TEAM: 25G5V76853
+    DEVELOPMENT_TEAM: WRPJR8BTHV
 
 packages:
   CasaPlayKit:
@@ -63,6 +63,7 @@ targets:
       path: Config/iOS/Info.plist
       properties:
         CFBundleDisplayName: CasaPlay
+        ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Designed by 𝐂𝓪sΔηⓞשα"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
@@ -112,6 +113,7 @@ targets:
       path: Config/tvOS/Info.plist
       properties:
         CFBundleDisplayName: CasaPlay
+        ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Designed by 𝐂𝓪sΔηⓞשα"
         UIUserInterfaceStyle: Dark
         # casaplay://title/movie/603 opens that title. Top Shelf uses it.
