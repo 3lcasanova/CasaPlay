@@ -34,6 +34,8 @@ workflows:
       app_store_connect: casa_asc
     environment:
       xcode: latest
+      groups:
+        - casa_live
       vars:
         APPLE_PLATFORM: IOS
         PROFILE_TYPE: IOS_APP_STORE
@@ -63,6 +65,8 @@ workflows:
       app_store_connect: casa_asc
     environment:
       xcode: latest
+      groups:
+        - casa_live
       vars:
         APPLE_PLATFORM: TV_OS
         PROFILE_TYPE: TVOS_APP_STORE
