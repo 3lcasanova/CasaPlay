@@ -10,7 +10,15 @@ definitions:
     script: |
       keychain initialize
       KEY_FILE="$HOME/casa_cert_key.pem"
-      if [ -n "$CERTIFICATE_PRIVATE_KEY" ]; then printf '%s\n' "$CERTIFICATE_PRIVATE_KEY" > "$KEY_FILE"; fi
+      echo "Key variables seen by this build: B64 length=${#CERTIFICATE_PRIVATE_KEY_B64}, PEM length=${#CERTIFICATE_PRIVATE_KEY}"
+      if [ -n "$CERTIFICATE_PRIVATE_KEY_B64" ]; then
+        # Preferred: the key as ONE line of base64 (cannot lose line breaks when pasted).
+        printf '%s' "$CERTIFICATE_PRIVATE_KEY_B64" | tr -d ' \r\n\t' | openssl base64 -d -A > "$KEY_FILE" 2>/dev/null || true
+      elif [ -n "$CERTIFICATE_PRIVATE_KEY" ]; then
+        # A pasted PEM can lose its line breaks: strip everything, then rebuild a clean PEM.
+        B64=$(printf '%s' "$CERTIFICATE_PRIVATE_KEY" | sed -e 's/-----BEGIN RSA PRIVATE KEY-----//' -e 's/-----END RSA PRIVATE KEY-----//' | tr -d ' \r\n\t')
+        { echo "-----BEGIN RSA PRIVATE KEY-----"; printf '%s' "$B64" | fold -w 64; echo; echo "-----END RSA PRIVATE KEY-----"; } > "$KEY_FILE"
+      fi
       if [ ! -s "$KEY_FILE" ] || ! openssl rsa -in "$KEY_FILE" -check -noout >/dev/null 2>&1; then
         echo "CERTIFICATE_PRIVATE_KEY is missing or damaged: generating a temporary key for this build."
         rm -f "$KEY_FILE" "$KEY_FILE.pub"
