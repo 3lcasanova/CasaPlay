@@ -69,7 +69,9 @@ final class AetherPlayerModel {
 
     /// Plain breadcrumbs, so a console log shows the last step reached if the app ever stops here.
     nonisolated private static func trace(_ message: String) {
+        #if DEBUG
         print("[Aether] \(message)")
+        #endif
     }
 
     // MARK: Opening
