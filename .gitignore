@@ -27,3 +27,15 @@ companion/nihonsub/
 Config/Secrets.old.xcconfig
 Config/Secrets*.xcconfig
 !Config/Secrets.example.xcconfig
+
+# Android TV: private keys and local build files
+AndroidTV/secrets.properties
+AndroidTV/local.properties
+AndroidTV/.gradle/
+AndroidTV/build/
+AndroidTV/app/build/
+*.apk
+
+AndroidTV/release.jks
+AndroidTV/keystore.properties
+AndroidTV/.kotlin/

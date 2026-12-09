@@ -1,0 +1,29 @@
+# CasaPlay · Designed by 𝐂𝓪sΔηⓞשα
+# Builds the Android TV app (AndroidTV/). The APK has no private keys in it; build locally with
+# Scripts/android-secrets.sh for one that has your IPTV login.
+
+name: Android TV
+
+on:
+  push:
+    paths:
+      - "AndroidTV/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build debug APK
+        working-directory: AndroidTV
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: casaplay-tv-debug
+          path: AndroidTV/app/build/outputs/apk/debug/app-debug.apk

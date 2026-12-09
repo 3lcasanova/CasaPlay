@@ -3,6 +3,7 @@
 Creator name to use in apps and projects: 𝐂𝓪sΔηⓞשα. SwiftUI media player and daily hub for tvOS, iOS and iPadOS.
 
 ## Working rules
+- ALWAYS show the user a mock-up (an image of the screen) FIRST for any new or changed UI, and wait for their OK before building, pushing or sending an app/APK. Never build UI first.
 - Cloud sessions have no Swift toolchain. CI (GitHub Actions, macOS) is the compiler: push, then `gh run list --branch version/v1.15-aether-trailers`. Rerun cancelled jobs with `gh run rerun <id> --failed`.
 - Branch: `version/v1.15-aether-trailers` (cloud checkout is `v115`: `git push -q origin v115:version/v1.15-aether-trailers`).
 - Never commit or print `Config/Secrets.xcconfig` (git-ignored: TMDB/TVDB/OMDb/OpenSubtitles keys). On the Mac it lives at `~/Developer/CasaPlay/Config/Secrets.xcconfig`; never touch it.
@@ -36,3 +37,9 @@ xcrun devicectl device process launch --device 00008110-001949863C21801E com.cas
 - App Store build: Stremio add-ons, torrents and Xtream (IPTV) were removed for licensing. Streams come only from the user's own Plex, Jellyfin or M3U catalog (`ServerCenter.providers`). Do not add them back.
 - tvOS UI: top pill bar (`KairoTopBar`), section content is a `.focusSection()`, palette in `Design/Kairo.swift` (black + gold `#f0a040`, matches the app icon).
 - Subtitle style persists in UserDefaults (`SubtitleStyle.load/save`).
+
+## Android TV / Google TV (AndroidTV/)
+Kotlin + Jetpack Compose + Media3, package `com.casanova.casaplaytv`. Same black + gold look; sections match the iPhone app: Home (ON NOW hero, recent channels, Live & tonight, News briefing, trending, cinematic backdrop; no preview video), TV & IPTV, Movies, Series, News (grouped stories), Sports (ESPN, spoiler-free), Extensions (add-on links), Servers (IPTV login), Profile (name, subtitle choices). Movies/Series browse TMDB only; add-on streams are not played yet. Streams use the VLC user agent and follow https-to-http redirects, `.ts` fallback.
+- Keys: `bash Scripts/android-secrets.sh` writes git-ignored `AndroidTV/secrets.properties` from `Config/Secrets.xcconfig`. Never commit it or an APK built with it (the login is inside).
+- The cloud machine can build it: Android SDK in `/home/user/android-sdk` (cmdline-tools, platform 35, build-tools 35.0.0), `export ANDROID_HOME=/home/user/android-sdk; cd AndroidTV && ./gradlew --no-daemon :app:assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk`. CI: `.github/workflows/android.yml` (no keys in that APK).
+- Install: enable Developer options + ADB debugging (network) on the Google TV, `adb connect <tv-ip>:5555`, `adb install -r app-debug.apk`; or sideload with the Downloader app.
