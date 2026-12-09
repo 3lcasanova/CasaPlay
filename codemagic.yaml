@@ -52,8 +52,13 @@ workflows:
       - name: Create the project
         script: |
           brew install xcodegen
-          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml
+          # A build number App Store Connect has never seen: the time of this build, UTC (YYMMDDHHMM).
+          BUILD_NO=$(date -u +%y%m%d%H%M)
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NO\"/" project.yml
           xcodegen generate
+          for P in Config/iOS/Info.plist Config/tvOS/Info.plist Config/TopShelf/Info.plist; do /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" "$P"; done
+          echo "Build number: $BUILD_NO"
+          grep -n "CURRENT_PROJECT_VERSION" project.yml
       - *signing_script
       - name: Build the IPA
         script: |
@@ -83,8 +88,13 @@ workflows:
       - name: Create the project (with Top Shelf)
         script: |
           brew install xcodegen
-          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml
+          # A build number App Store Connect has never seen: the time of this build, UTC (YYMMDDHHMM).
+          BUILD_NO=$(date -u +%y%m%d%H%M)
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NO\"/" project.yml
           xcodegen generate --spec project-topshelf.yml
+          for P in Config/iOS/Info.plist Config/tvOS/Info.plist Config/TopShelf/Info.plist; do /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" "$P"; done
+          echo "Build number: $BUILD_NO"
+          grep -n "CURRENT_PROJECT_VERSION" project.yml
       - *signing_script
       - name: Build the IPA
         script: |
