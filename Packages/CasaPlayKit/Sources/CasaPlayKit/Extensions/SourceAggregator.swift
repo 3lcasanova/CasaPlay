@@ -366,9 +366,6 @@ public actor SourceAggregator {
             let order: (StreamCandidate, StreamCandidate) -> Bool = { a, b in
                 let ta = QualityRanking.tier(a.advertised, a.verification), tb = QualityRanking.tier(b.advertised, b.verification)
                 if ta != tb { return ta < tb }
-                // Within the same quality, the stream with the most peers goes to the very top.
-                let pa = a.peers ?? 0, pb = b.peers ?? 0
-                if pa != pb { return pa > pb }
                 if a.providerPriority != b.providerPriority { return a.providerPriority < b.providerPriority }
                 let ba = a.verification.verified?.bitrate ?? 0, bb = b.verification.verified?.bitrate ?? 0
                 if ba != bb { return ba > bb }
