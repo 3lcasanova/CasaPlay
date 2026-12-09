@@ -10,14 +10,12 @@ public enum ServerKind: String, Codable, CaseIterable, Sendable {
     case plex
     case jellyfin
     case nativePlaylist
-    case xtream
 
     public var label: String {
         switch self {
         case .plex: return "Plex"
         case .jellyfin: return "Jellyfin"
         case .nativePlaylist: return "M3U Playlist"
-        case .xtream: return "Xtream Codes"
         }
     }
 
@@ -25,7 +23,7 @@ public enum ServerKind: String, Codable, CaseIterable, Sendable {
         switch self {
         case .plex: return 32400
         case .jellyfin: return 8096
-        case .nativePlaylist, .xtream: return 443
+        case .nativePlaylist: return 443
         }
     }
 }
@@ -64,4 +62,18 @@ public struct ServerConfig: Identifiable, Equatable, Codable, Sendable {
 public struct ServerStore: Codable, Sendable {
     public var servers: [ServerConfig] = []
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case servers }
+
+    /// Entries of a kind this version no longer offers are skipped, so the rest of the list still loads.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let entries = try container.decodeIfPresent([Lenient].self, forKey: .servers) ?? []
+        servers = entries.compactMap(\.config)
+    }
+
+    private struct Lenient: Decodable {
+        let config: ServerConfig?
+        init(from decoder: Decoder) throws { config = try? ServerConfig(from: decoder) }
+    }
 }

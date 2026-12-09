@@ -5,7 +5,7 @@ import Security
 import CasaPlayKit
 
 /// Stores extension transport URLs (which may contain API tokens) in the system Keychain.
-/// Each entry is keyed by the UUID that ExtensionManager hands out as `secretKey`.
+/// Each entry is keyed by the `secretKey` of the server it belongs to.
 final class KeychainSecretStore: SecretStore, @unchecked Sendable {
     private let service = "com.casaplay.extension-secrets"
 

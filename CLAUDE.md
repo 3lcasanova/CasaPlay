@@ -5,7 +5,7 @@ Creator name to use in apps and projects: 𝐂𝓪sΔηⓞשα. SwiftUI media pl
 ## Working rules
 - Cloud sessions have no Swift toolchain. CI (GitHub Actions, macOS) is the compiler: push, then `gh run list --branch version/v1.15-aether-trailers`. Rerun cancelled jobs with `gh run rerun <id> --failed`.
 - Branch: `version/v1.15-aether-trailers` (cloud checkout is `v115`: `git push -q origin v115:version/v1.15-aether-trailers`).
-- Never commit or print `Config/Secrets.xcconfig` (git-ignored: TMDB/TVDB/OMDb/OpenSubtitles keys, Xtream login, add-on link). On the Mac it lives at `~/Developer/CasaPlay/Config/Secrets.xcconfig`; never touch it.
+- Never commit or print `Config/Secrets.xcconfig` (git-ignored: TMDB/TVDB/OMDb/OpenSubtitles keys). On the Mac it lives at `~/Developer/CasaPlay/Config/Secrets.xcconfig`; never touch it.
 - The cloud session cannot reach the user's Mac or Apple TV (Remote Control folders show "not available"). Give the user copy-paste commands; do not claim an install happened.
 
 ## Build, install, launch: Apple TV "CASA"
@@ -33,6 +33,6 @@ xcrun devicectl device process launch --device 00008110-001949863C21801E com.cas
 `bash Scripts/install-iphone.sh` / `bash Scripts/install-ipad.sh` (device connected, unlocked, trusted, Developer Mode on). Bundle id `com.casanova.CasaPlay`. Name a device with `IPAD="name"`; add `DEVELOPMENT_TEAM=WRPJR8BTHV` if signing complains.
 
 ## Behaviour worth remembering
-- IPTV (Xtream, mybunny.tv) login comes from Secrets.xcconfig and is re-added at every launch if missing (`ServerCenter.installPersonalServers`). Live streams need the VLC User-Agent (`XtreamProvider.playerHeaders`); Apple's player plays them, Aether is the fallback. Channel lists are cached 10 minutes and warmed at launch.
+- App Store build: Stremio add-ons, torrents and Xtream (IPTV) were removed for licensing. Streams come only from the user's own Plex, Jellyfin or M3U catalog (`ServerCenter.providers`). Do not add them back.
 - tvOS UI: top pill bar (`KairoTopBar`), section content is a `.focusSection()`, palette in `Design/Kairo.swift` (black + gold `#f0a040`, matches the app icon).
 - Subtitle style persists in UserDefaults (`SubtitleStyle.load/save`).

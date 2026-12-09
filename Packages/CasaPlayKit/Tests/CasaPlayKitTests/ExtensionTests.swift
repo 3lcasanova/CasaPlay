@@ -25,11 +25,6 @@ final class FakeWeb: HTTPTransport, @unchecked Sendable {
     }
 }
 
-func manifestJSON(id: String = "org.example.addon", version: String = "1.0.0", resources: String = #"["stream"]"#,
-                  types: String = #"["movie","series"]"#, extra: String = "") -> String {
-    #"{"id":"\#(id)","version":"\#(version)","name":"Example \#(id)","resources":\#(resources),"types":\#(types),"catalogs":[],"idPrefixes":["tt"]\#(extra)}"#
-}
-
 struct FakeProvider: StreamProvider {
     let providerID: String
     let name: String
@@ -73,263 +68,9 @@ func collect(_ stream: AsyncStream<SourceResults>) async -> [SourceResults] {
     return all
 }
 
-// MARK: - Manifests and repositories
-
-final class ManifestTests: XCTestCase {
-    func testValidManifestAndResourceForms() throws {
-        let m = try StremioManifest.validate(Data(manifestJSON(resources: #"["catalog",{"name":"stream","types":["movie"],"idPrefixes":["tt"]},"subtitles"]"#).utf8))
-        XCTAssertEqual(m.capabilities, [.catalog, .stream, .subtitles])
-        XCTAssertTrue(m.handles(.stream, type: "movie", id: "tt0111161"))
-        XCTAssertFalse(m.handles(.stream, type: "series", id: "tt0944947:1:1"), "stream resource is movie-only")
-        XCTAssertFalse(m.handles(.stream, type: "movie", id: "kitsu:1"), "id prefix must match")
-        XCTAssertTrue(m.handles(.subtitles, type: "series", id: "tt0944947:1:1"))
-        XCTAssertEqual(m.compatibility, .supported)
-    }
-
-    func testRejectsBadManifests() {
-        let bad = [
-            #"{"name":"x"}"#,
-            manifestJSON(version: "latest"),
-            manifestJSON(resources: "[]"),
-            #"{"id":"","version":"1.0.0","name":"x","resources":["stream"],"types":[],"catalogs":[]}"#,
-            "not json"
-        ]
-        for text in bad { XCTAssertThrowsError(try StremioManifest.validate(Data(text.utf8)), text) }
-        XCTAssertThrowsError(try StremioManifest.validate(Data(repeating: 32, count: 600_000)))
-    }
-
-    func testConfigurationRequiredIsLimitedAndNoResourcesUnsupported() throws {
-        let configured = try StremioManifest.validate(Data(manifestJSON(extra: #","behaviorHints":{"configurable":true,"configurationRequired":true}"#).utf8))
-        if case .limited = configured.compatibility {} else { XCTFail("expected limited") }
-        let useless = try StremioManifest.validate(Data(manifestJSON(resources: #"["addon_catalog"]"#).utf8))
-        XCTAssertFalse(useless.compatibility.isUsable)
-    }
-
-    func testRepositoryFormatsAreToldApart() {
-        let base = URL(string: "https://repo.example.com/index.json")!
-        let nuvio = #"{"name":"Plugins","version":"1.0","scrapers":[{"id":"a","name":"Provider A","filename":"providers/a.js","supportedTypes":["movie"]}]}"#
-        let n = RepositoryReader.read(Data(nuvio.utf8), from: base)
-        XCTAssertEqual(n.format, .nuvioPlugins)
-        XCTAssertEqual(n.entries.count, 1)
-        XCTAssertFalse(n.entries[0].compatibility.isUsable)
-        XCTAssertNil(n.entries[0].manifestURL, "no script URL is ever kept")
-        XCTAssertTrue(n.lastError?.contains("JavaScript") == true)
-
-        let kodi = #"<?xml version="1.0"?><addons><addon id="plugin.video.x" name="X" version="1.2.3" provider-name="y"></addon></addons>"#
-        let k = RepositoryReader.read(Data(kodi.utf8), from: base)
-        XCTAssertEqual(k.format, .kodiRepository)
-        XCTAssertEqual(k.entries.first?.name, "X")
-        XCTAssertFalse(k.entries[0].compatibility.isUsable)
-
-        let casa = #"{"name":"My repo","addons":[{"manifest":"https://a.example.com/manifest.json","name":"A"},"https://b.example.com/manifest.json",{"manifest":"http://c.example.com/manifest.json"},{"manifest":"http://192.168.1.5:7000/manifest.json"}]}"#
-        let c = RepositoryReader.read(Data(casa.utf8), from: base)
-        XCTAssertEqual(c.format, .casaPlayRepository)
-        XCTAssertEqual(c.entries.map(\.compatibility.isUsable), [true, true, false, true], "plain HTTP only on the home network")
-
-        let list = RepositoryReader.read(Data(#"["https://a.example.com/manifest.json"]"#.utf8), from: base)
-        XCTAssertEqual(list.entries.count, 1)
-
-        let single = RepositoryReader.read(Data(manifestJSON().utf8), from: URL(string: "https://a.example.com/manifest.json")!)
-        XCTAssertEqual(single.format, .stremioAddon)
-
-        XCTAssertEqual(RepositoryReader.read(Data("hello".utf8), from: base).format, .unknown)
-    }
-}
-
-final class ExtensionManagerTests: XCTestCase {
-    private func manager(_ web: FakeWeb, file: URL = tempRoot().appendingPathComponent("extensions.json"),
-                         secrets: SecretStore = MemorySecretStore()) -> ExtensionManager {
-        ExtensionManager(file: file, transport: web, secrets: secrets)
-    }
-
-    func testInstallProtectsTokensAndPersists() async throws {
-        let web = FakeWeb()
-        let url = URL(string: "https://addon.example.com/SECRET-TOKEN-123/manifest.json")!
-        web.json(url.absoluteString, manifestJSON(resources: #"["stream","subtitles"]"#))
-        let file = tempRoot().appendingPathComponent("extensions.json")
-        let secrets = MemorySecretStore()
-        let m = manager(web, file: file, secrets: secrets)
-        let installed = try await m.install(manifestURL: url)
-        XCTAssertEqual(installed.displaySource, "addon.example.com")
-        XCTAssertEqual(secrets.get(installed.secretKey), url.absoluteString)
-        let saved = try String(contentsOf: file, encoding: .utf8)
-        XCTAssertFalse(saved.contains("SECRET-TOKEN"), "tokens never reach the settings file")
-
-        do { _ = try await m.install(manifestURL: url); XCTFail("duplicate") } catch {
-            XCTAssertEqual(error as? ExtensionError, .duplicate)
-        }
-
-        // Upgrade path: a new manager reads the same file.
-        let reloaded = manager(web, file: file, secrets: secrets)
-        let state = await reloaded.state
-        XCTAssertEqual(state.installed.map(\.id), ["org.example.addon"])
-        XCTAssertEqual(state.schema, ExtensionState.currentSchema)
-    }
-
-    func testTwoLinksToTheSameAddonAreBothKeptWhenAskedTo() async throws {
-        let web = FakeWeb()
-        let a = URL(string: "https://addon.example.com/CONFIG-A/manifest.json")!
-        let b = URL(string: "https://addon.example.com/CONFIG-B/manifest.json")!
-        web.json(a.absoluteString, manifestJSON(resources: #"["stream"]"#))
-        web.json(b.absoluteString, manifestJSON(resources: #"["stream"]"#))
-        let secrets = MemorySecretStore()
-        let m = manager(web, secrets: secrets)
-
-        let first = try await m.install(manifestURL: a, replaceExisting: true, instance: "aaa")
-        let second = try await m.install(manifestURL: b, replaceExisting: true, instance: "bbb")
-        XCTAssertEqual(first.id, "org.example.addon", "the first link keeps the plain id")
-        XCTAssertEqual(second.id, "org.example.addon#bbb")
-        XCTAssertEqual(second.displaySource, "addon.example.com (2)")
-        XCTAssertEqual(secrets.get(first.secretKey), a.absoluteString)
-        XCTAssertEqual(secrets.get(second.secretKey), b.absoluteString)
-
-        // Installing each link again updates its own entry instead of adding more.
-        _ = try await m.install(manifestURL: a, replaceExisting: true, instance: "aaa")
-        _ = try await m.install(manifestURL: b, replaceExisting: true, instance: "bbb")
-        let state = await m.state
-        XCTAssertEqual(state.installed.map(\.id).sorted(), ["org.example.addon", "org.example.addon#bbb"])
-    }
-
-    func testReplacingAnInstalledAddonKeepsChoicesAndTakesTheNewLink() async throws {
-        let web = FakeWeb()
-        let old = URL(string: "https://addon.example.com/OLD-TOKEN/manifest.json")!
-        let new = URL(string: "https://addon.example.com/NEW-TOKEN/manifest.json")!
-        web.json(old.absoluteString, manifestJSON(resources: #"["stream"]"#))
-        web.json(new.absoluteString, manifestJSON(resources: #"["stream","subtitles"]"#))
-        let secrets = MemorySecretStore()
-        let m = manager(web, secrets: secrets)
-        let first = try await m.install(manifestURL: old, role: .backup)
-        await m.setEnabled(first.id, false)
-
-        let replaced = try await m.install(manifestURL: new, replaceExisting: true)
-        XCTAssertEqual(replaced.id, first.id)
-        XCTAssertEqual(replaced.secretKey, first.secretKey, "the same entry is updated, not added")
-        XCTAssertEqual(secrets.get(replaced.secretKey), new.absoluteString)
-        XCTAssertEqual(replaced.role, .backup)
-        XCTAssertFalse(replaced.isEnabled, "the on/off choice is kept")
-        let state = await m.state
-        XCTAssertEqual(state.installed.count, 1)
-        XCTAssertTrue(replaced.capabilities.contains(.subtitles), "the new manifest is what is stored")
-    }
-
-    func testEnableOrderUpdateRemove() async throws {
-        let web = FakeWeb()
-        let a = URL(string: "https://a.example.com/manifest.json")!, b = URL(string: "https://b.example.com/manifest.json")!
-        web.json(a.absoluteString, manifestJSON(id: "a"))
-        web.json(b.absoluteString, manifestJSON(id: "b"))
-        let secrets = MemorySecretStore()
-        let m = manager(web, secrets: secrets)
-        try await m.install(manifestURL: a)
-        try await m.install(manifestURL: b, role: .backup)
-        await m.move("b", by: -1)
-        var ids = await m.enabledAddons.map(\.id)
-        XCTAssertEqual(ids, ["b", "a"])
-        await m.setEnabled("b", false)
-        ids = await m.enabledAddons.map(\.id)
-        XCTAssertEqual(ids, ["a"])
-
-        web.json(a.absoluteString, manifestJSON(id: "a", version: "1.2.0"))
-        await m.checkForUpdates()
-        var item = await m.state.installed.first { $0.id == "a" }!
-        XCTAssertTrue(item.updateAvailable)
-        XCTAssertEqual(item.version, "1.0.0", "updates are never applied automatically")
-        try await m.update("a")
-        item = await m.state.installed.first { $0.id == "a" }!
-        XCTAssertEqual(item.version, "1.2.0")
-        XCTAssertFalse(item.updateAvailable)
-
-        web.routes[b.absoluteString] = HTTPResponse(status: 500, body: Data())
-        await m.checkForUpdates()
-        let health = await m.state.installed.first { $0.id == "b" }!.health
-        XCTAssertEqual(health.status, .failing("The server answered with error 500."))
-
-        let key = await m.state.installed.first { $0.id == "a" }!.secretKey
-        await m.remove("a")
-        XCTAssertNil(secrets.get(key))
-        let left = await m.state.installed.map(\.id)
-        XCTAssertEqual(left, ["b"])
-    }
-
-    func testRefusesUnsupportedAndInsecure() async throws {
-        let web = FakeWeb()
-        let u = URL(string: "https://x.example.com/manifest.json")!
-        web.json(u.absoluteString, manifestJSON(resources: #"["addon_catalog"]"#))
-        let m = manager(web)
-        do { _ = try await m.install(manifestURL: u); XCTFail() } catch {
-            guard case .unsupported = error as? ExtensionError else { return XCTFail("\(error)") }
-        }
-        do { _ = try await m.install(manifestURL: URL(string: "http://x.example.com/manifest.json")!); XCTFail() } catch {
-            XCTAssertEqual(error as? ExtensionError, .insecureURL)
-        }
-    }
-
-    func testRepositoriesAndSingleManifestURLs() async throws {
-        let web = FakeWeb()
-        web.json("https://repo.example.com/nuvio.json", #"{"name":"P","version":"1","scrapers":[{"id":"a","name":"A","filename":"a.js"}]}"#)
-        web.json("https://a.example.com/tok/manifest.json", manifestJSON())
-        let m = manager(web)
-        let repo = try await m.addRepository("https://repo.example.com/nuvio.json")
-        XCTAssertEqual(repo.format, .nuvioPlugins)
-        let single = try await m.addRepository("https://a.example.com/tok/manifest.json")
-        XCTAssertEqual(single.format, .stremioAddon)
-        let saved = await m.state.repositories.map(\.url.absoluteString)
-        XCTAssertEqual(saved, ["https://repo.example.com/nuvio.json"], "single add-on URLs (which may hold tokens) aren't stored as repositories")
-    }
-
-    func testDamagedStateIsKeptAside() throws {
-        let dir = tempRoot()
-        let file = dir.appendingPathComponent("extensions.json")
-        try Data("{broken".utf8).write(to: file)
-        let state = ExtensionManager.load(file)
-        XCTAssertEqual(state, ExtensionState())
-        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
-        XCTAssertTrue(names.contains { $0.hasPrefix("extensions.unreadable-") })
-    }
-}
-
 // MARK: - Streams, matching, quality
 
 final class StreamParsingTests: XCTestCase {
-    func testStremioStreamLocations() throws {
-        let json = """
-        {"streams":[
-          {"name":"Example\\n4K","title":"Film.2019.2160p.HDR.HEVC","url":"https://cdn.example.com/a.mp4","behaviorHints":{"filename":"Film.2019.2160p.mp4","videoSize":12000000000,"proxyHeaders":{"request":{"Referer":"https://example.com","Host":"evil","User-Agent":"X"}}}},
-          {"infoHash":"dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c","fileIdx":2,"sources":["tracker:https://t.example.org/announce","dht:x"],"title":"1080p"},
-          {"ytId":"abc"},
-          {"externalUrl":"https://example.com/watch"},
-          {"url":"http://cdn.example.com/plain.mp4"},
-          {"url":"http://192.168.1.20:8096/stream.mp4"}
-        ]}
-        """
-        struct R: Decodable { let streams: [StremioStream] }
-        let streams = try JSONDecoder().decode(R.self, from: Data(json.utf8)).streams
-        let locations = streams.map(StremioStreamProvider.location)
-        guard case .http(_, let headers) = locations[0] else { return XCTFail() }
-        XCTAssertEqual(headers["Referer"], "https://example.com")
-        XCTAssertNil(headers["Host"], "host headers are never forwarded")
-        guard case .torrent(let hash, let idx, let trackers) = locations[1] else { return XCTFail() }
-        XCTAssertEqual(hash.hex, "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c")
-        XCTAssertEqual(idx, 2)
-        XCTAssertEqual(trackers.map(\.absoluteString), ["https://t.example.org/announce"])
-        var noTracker = streams[1]
-        noTracker.sources = []
-        guard case .torrent(_, _, let none) = StremioStreamProvider.location(noTracker), none.isEmpty else {
-            return XCTFail("A torrent without trackers is kept; the engine uses public trackers")
-        }
-        var udpOnly = streams[1]
-        udpOnly.sources = ["tracker:udp://tracker.opentrackr.org:1337/announce", "tracker:wss://x.example/announce"]
-        guard case .torrent(_, _, let udp) = StremioStreamProvider.location(udpOnly) else { return XCTFail() }
-        XCTAssertEqual(udp.map(\.absoluteString), ["udp://tracker.opentrackr.org:1337/announce"])
-        for i in [2, 4] { guard case .unsupported = locations[i] else { return XCTFail("\(i)") } }
-        guard case .external(let link) = locations[3] else { return XCTFail("an https externalUrl is a where-to-watch link") }
-        XCTAssertEqual(link.absoluteString, "https://example.com/watch")
-        guard case .http = locations[5] else { return XCTFail("home-network HTTP is allowed") }
-        let q = AdvertisedQuality.parse(streams[0].label + " " + (streams[0].behaviorHints?.filename ?? ""), size: streams[0].behaviorHints?.videoSize)
-        XCTAssertEqual(q.resolution, .uhd2160)
-        XCTAssertEqual(q.dynamicRange, .hdr10)
-        XCTAssertEqual(q.codec, "HEVC")
-    }
-
     func testInfoNotesAreNotServices() {
         func external(_ id: String, _ label: String) -> StreamCandidate {
             StreamCandidate(id: id, providerID: "p", providerName: "P", providerRole: .primary, providerPriority: 0,
@@ -361,7 +102,6 @@ final class StreamParsingTests: XCTestCase {
 
     func testMatching() {
         let ep = ContentRequest.episode(seriesID: "tt0944947", title: "Game of Thrones", season: 1, episode: 2)
-        XCTAssertEqual(ep.stremioID, "tt0944947:1:2")
         func c(_ label: String, file: String? = nil) -> StreamCandidate {
             FakeProvider(providerID: "p", name: "P", role: .primary, priority: 0).candidate(0, url: "https://x/a.mp4", label: label, filename: file)
         }
@@ -484,15 +224,6 @@ final class AggregatorTests: XCTestCase {
         XCTAssertEqual(final.emptyMessage, "No playable stream was found.")
     }
 
-    func testExternalUrlMustBeHTTPS() {
-        func stream(_ json: String) -> StremioStream { try! JSONDecoder().decode(StremioStream.self, from: Data(json.utf8)) }
-        XCTAssertEqual(StremioStreamProvider.location(stream(#"{"name":"Netflix","externalUrl":"https://www.netflix.com/title/1"}"#)),
-                       .external(URL(string: "https://www.netflix.com/title/1")!))
-        if case .external = StremioStreamProvider.location(stream(#"{"name":"X","externalUrl":"someapp://open"}"#)) {
-            XCTFail("only https links are kept")
-        }
-    }
-
     func testFallbackModeHidesSubFHDAndUnverifiedNeverCountsAs4K() async {
         var p = FakeProvider(providerID: "p", name: "P", role: .primary, priority: 0)
         p.results = [p.candidate(0, url: "https://p/720.mp4", label: "720p"),
@@ -558,22 +289,6 @@ final class AggregatorTests: XCTestCase {
         task.cancel()
         _ = await task.value
         XCTAssertLessThan(Date().timeIntervalSince(started), 3)
-    }
-
-    func testStremioProviderEndToEnd() async throws {
-        let web = FakeWeb()
-        web.json("https://addon.example.com/manifest.json", manifestJSON())
-        web.json("/stream/series/tt0944947%3A1%3A2.json", "{}")
-        web.json("/stream/series/tt0944947:1:2.json", #"{"streams":[{"url":"https://cdn.example.com/e2.mp4","title":"S01E02 2160p"},{"url":"https://cdn.example.com/e3.mp4","title":"S01E03 2160p"}]}"#)
-        let m = ExtensionManager(file: tempRoot().appendingPathComponent("e.json"), transport: web, secrets: MemorySecretStore())
-        let installed = try await m.install(manifestURL: URL(string: "https://addon.example.com/manifest.json")!)
-        let clientOpt = await m.client(for: installed)
-        let client = try XCTUnwrap(clientOpt)
-        let provider = StremioStreamProvider(installed: installed, client: client)
-        let request = ContentRequest.episode(seriesID: "tt0944947", title: "Example Show", season: 1, episode: 2)
-        let final = await collect(SourceAggregator(providers: [provider], probe: nil).run(request, mode: .preferUHD)).last!
-        XCTAssertEqual(final.ranked.count, 1)
-        XCTAssertEqual(final.rejected.first?.reason, "Wrong episode: S01E03.")
     }
 
     func testExpiry() {

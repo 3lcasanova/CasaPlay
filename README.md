@@ -9,7 +9,7 @@ Designed by 𝐂𝓪sΔηⓞשα.
 This is Phase 0 and the start of Phase 1 from the design canvas.
 
 **Real and working in code**
-- The shared SwiftUI app for tvOS, iOS and iPadOS: Home, Movies, Series, IPTV (live channels from your Stremio add-ons), Extensions, Servers, Profile, Title detail, Settings.
+- The shared SwiftUI app for tvOS, iOS and iPadOS: Home, Movies, Series, News, Sports, Servers (your own Plex, Jellyfin or M3U catalog), Profile, Title detail, Settings.
 - A native player built on `AVPlayerViewController`, with resume and 5-second progress saving.
 - `CasaPlayKit`, a Swift package with the logic that does not depend on the UI:
   - filename parser (`Movie.Name.2025.2160p.mkv`)
@@ -35,25 +35,11 @@ This is Phase 0 and the start of Phase 1 from the design canvas.
 - Compatibility engine: Aether (FFmpeg demuxing, Apple hardware decoding through VideoToolbox, switches the TV into HDR10 and Dolby Vision). It is the only engine for MKV and the other files Apple's player can't open; VLC was removed because it decoded on the processor and did not play smoothly. `bash Scripts/launch-with-log.sh` opens the app on a connected device and prints what it says, for chasing a crash.
 - iCloud sync, per-profile watch history
 
-## BitTorrent (experimental)
+## App Store build
 
-The **Torrents** tab adds magnet links and `.torrent` files, fetches the metadata, lists the files, and streams a chosen MP4/MOV/M4V while it downloads. Seeking jumps the download to the new position.
-
-- **Engine:** a small Swift BitTorrent v1 client in `CasaPlayKit/Torrent` (BEP 3 peers, BEP 9/10 metadata for magnets, BEP 19 HTTPS web seeds, BEP 23 HTTP trackers). Every piece is SHA-1 checked before it is stored or played. Peer connections use Apple's Network framework.
-- **Player:** `AVAssetResourceLoader` serves byte ranges from verified pieces (`App/Shared/Player/TorrentResourceLoader.swift`). Missing ranges wait while those pieces are fetched first, so AVPlayer shows its normal buffering state.
-- **Sources** are separate from transfers: Internet Archive search (public-domain and Creative Commons films only) and RSS feeds the user adds. Sources only hand over magnet links or `.torrent` files.
-- **Storage:** one sparse file per torrent, named by info-hash, inside CasaPlay's container. Names from torrents are never used as paths, and downloaded files are never opened or executed. Apple TV uses Caches (tvOS may purge it); iPhone and iPad use Application Support, excluded from backup. There is a cache limit and a free-space reserve.
-- **Privacy:** trackers and peers see the device's IP address. Uploading while downloading is on (100 KB/s) and can be turned off; seeding after download is off. There is no listening port.
-- **Background:** iOS, iPadOS and tvOS suspend apps, so transfers stop in the background and resume when CasaPlay is open again.
-- **Not yet:** DHT, peer exchange, UDP trackers, uTP, BitTorrent v2, MKV/AVI playback (the "compatibility engine").
-- **App Store:** Apple's guideline 5.2.3 forbids apps that facilitate illegal file sharing or download media from third-party sources without authorization. Torrent clients have historically been rejected, so distribution through the App Store is not assured even for lawful use. Development builds, TestFlight review and (for iOS/iPadOS in the EU) alternative distribution are separate questions.
-
-Live check against an openly licensed torrent (Big Buck Bunny, CC BY 3.0):
-
-```
-cd Packages/CasaPlayKit
-CASAPLAY_LIVE_TORRENT=1 swift test --filter LiveTorrentTests
-```
+CasaPlay plays only from sources the user owns or adds: their own Plex or Jellyfin server and their own
+M3U catalog. It has no torrent client, no Stremio add-ons and no Xtream Codes (IPTV) login, and it
+downloads no code.
 
 ## Build status
 

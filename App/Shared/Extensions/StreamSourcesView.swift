@@ -16,7 +16,6 @@ struct StreamSourcesView: View {
     @State private var didAutoPlay = false
     @Environment(ExtensionCenter.self) private var center
     @Environment(AppState.self) private var app
-    @Environment(TorrentCenter.self) private var torrents
     @Environment(ServerCenter.self) private var servers
     @Environment(\.dismiss) private var dismiss
 
@@ -26,10 +25,6 @@ struct StreamSourcesView: View {
     @State private var refreshCount = 0
     /// The source chip that is on: only streams from that add-on are listed. Nil lists every source.
     @State private var sourceFilter: String?
-    @State private var isAddingTorrent = false
-    @State private var addTorrentError: String?
-    /// The torrent whose file list is open, pushed inside this screen's own navigation.
-    @State private var openedTorrent: InfoHash?
     /// Looking for the last stream so Resume can play it without the list.
     @State private var resuming = false
     /// The last stream wasn't there this time; the list is shown instead.
@@ -64,9 +59,6 @@ struct StreamSourcesView: View {
             }
             .background(Color.black.ignoresSafeArea())
             .scrollingScreenTitle("Choose Stream")
-            .navigationDestination(item: $openedTorrent) { hash in
-                TorrentDetailView(hash: hash, libraryItemID: libraryItemID)
-            }
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -84,27 +76,12 @@ struct StreamSourcesView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Couldn't add torrent", isPresented: .constant(addTorrentError != nil), actions: {
-            Button("OK") { addTorrentError = nil }
-        }, message: { Text(addTorrentError ?? "") })
         .task(id: RunKey(mode: center.qualityMode, refresh: refreshCount)) { [mode = center.qualityMode] in
             await runAggregator(mode: mode)
         }
         // The player is presented from the app's root, which can't happen while this sheet is up.
         .onChange(of: app.playing?.id) { _, playingID in
             if playingID != nil { dismiss() }
-        }
-        .overlay {
-            if isAddingTorrent {
-                VStack(spacing: Metrics.s(10)) {
-                    ProgressView()
-                    Text("Adding torrent…")
-                        .font(.casa(13))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .padding(Metrics.s(24))
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
-            }
         }
     }
 
@@ -541,30 +518,9 @@ struct StreamSourcesView: View {
 
     private func buildProviders() async -> [any StreamProvider] {
         var providers: [any StreamProvider] = []
-        // Enabled Stremio add-ons
-        providers += await center.providers(for: request.stremioType, id: request.stremioID)
-        // Self-hosted servers (Plex, Jellyfin)
+        // Your own media servers (Plex, Jellyfin) and M3U catalogs
         providers += servers.providers()
-        // Torrent sources (backup priority)
-        providers.append(TorrentStreamProvider(center: torrents))
         return providers
-    }
-
-    /// Adds a torrent, then opens its file list. Nothing is fetched from peers until the
-    /// user picks a file there.
-    private func addTorrent(_ add: @escaping () async -> InfoHash?) {
-        guard !isAddingTorrent else { return }
-        isAddingTorrent = true
-        addTorrentError = nil
-        Task {
-            let hash = await add()
-            isAddingTorrent = false
-            if let hash {
-                openedTorrent = hash
-            } else {
-                addTorrentError = torrents.message ?? "The torrent couldn't be added."
-            }
-        }
     }
 
     // MARK: - Playback
@@ -602,15 +558,6 @@ struct StreamSourcesView: View {
             )
             app.play(item)
             dismiss()
-
-        case .torrent(let hash, _, let trackers):
-            let magnet = candidate.originalMagnet ?? MagnetLink(infoHash: hash, trackers: trackers).uri
-            addTorrent { await torrents.add(magnet: magnet) }
-
-        case .torrentFile(let url):
-            // Download the .torrent file, add it, then go to its file picker. Nothing is
-            // downloaded from peers until a file is chosen there.
-            addTorrent { await torrents.add(torrentURL: url) }
 
         case .external, .unsupported:
             // Never offered as playable streams.
@@ -964,10 +911,36 @@ private extension QualityMode {
     }
 }
 
-// MARK: - Identifiable wrapper for InfoHash (for .sheet(item:))
+// MARK: - Badge style modifier (shared)
 
-private struct IdentifiableInfoHash: Identifiable {
-    let hash: InfoHash
-    var id: String { hash.hex }
-    init(_ hash: InfoHash) { self.hash = hash }
+enum BadgeStyle { case neutral, accent, warning, error, info }
+extension View {
+    func badgeStyle(_ style: BadgeStyle) -> some View {
+        self
+            .font(.casa(10, weight: .semibold))
+            .foregroundStyle(style.foreground)
+            .padding(.horizontal, Metrics.s(6))
+            .padding(.vertical, Metrics.s(2))
+            .background(style.background, in: Capsule())
+    }
+}
+private extension BadgeStyle {
+    var foreground: Color {
+        switch self {
+        case .neutral: Theme.textSecondary
+        case .accent: Theme.accent
+        case .warning: Color.orange
+        case .error: Color.red
+        case .info: Color.blue
+        }
+    }
+    var background: Color {
+        switch self {
+        case .neutral: Theme.surfaceStrong
+        case .accent: Theme.accent.opacity(0.15)
+        case .warning: Color.orange.opacity(0.15)
+        case .error: Color.red.opacity(0.15)
+        case .info: Color.blue.opacity(0.15)
+        }
+    }
 }

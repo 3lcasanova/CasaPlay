@@ -113,17 +113,6 @@ struct ProfileView: View {
                         }
                         .posterButtonStyle()
 
-                        NavigationLink {
-                            TorrentSettingsView()
-                        } label: {
-                            SettingsLinkRow(
-                                title: "Torrent settings",
-                                detail: "Cache size, uploading and privacy",
-                                symbol: "arrow.down.circle"
-                            )
-                        }
-                        .posterButtonStyle()
-
                         if app.activeProfile.isKids {
                             Text("Kids profile: only G and PG titles are shown.")
                                 .font(.casa(12))

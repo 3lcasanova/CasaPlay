@@ -4,7 +4,7 @@ import SwiftUI
 import CasaPlayKit
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case home, movies, series, iptv, news, sports, extensions, servers, profile
+    case home, movies, series, news, sports, servers, profile
 
     var id: String { rawValue }
 
@@ -13,10 +13,8 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .home: return "Home"
         case .movies: return "Movies"
         case .series: return "Series"
-        case .iptv: return "TV & IPTV"
         case .news: return "News"
         case .sports: return "Sports"
-        case .extensions: return "Extensions"
         case .servers: return "Servers"
         case .profile: return "Profile"
         }
@@ -27,10 +25,8 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .home: return "house"
         case .movies: return "film"
         case .series: return "tv"
-        case .iptv: return "antenna.radiowaves.left.and.right"
         case .news: return "newspaper"
         case .sports: return "sportscourt"
-        case .extensions: return "puzzlepiece.extension"
         case .servers: return "server.rack"
         case .profile: return "person.crop.circle"
         }
@@ -104,8 +100,8 @@ struct StreamLink: Identifiable {
 
     var id: MediaItem.ID { itemID }
 
-    /// The Mac can only fetch normal web links. The on-device server that plays torrents
-    /// (localhost) is only visible to the Apple TV or iPhone itself.
+    /// The Mac can only fetch normal web links. A link to this device itself (localhost)
+    /// is only visible to the Apple TV or iPhone.
     var canSendToMac: Bool {
         guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
               let host = url.host?.lowercased(), !host.isEmpty else { return false }
@@ -180,8 +176,6 @@ final class AppState {
     var upNext: NextEpisodeTarget?
     /// The compatibility engine (Aether) is on, so MKV and other files Apple's player can't open still play.
     var router = PlaybackRouter(compatibilityEngineEnabled: true)
-    /// Set when the user picks a torrent stream; clears after the sheet is dismissed.
-    var pendingTorrentHash: InfoHash?
 
     /// Subtitle files loaded for each title (downloaded, or found next to the video).
     var subtitleLibrary: [MediaItem.ID: [LoadedSubtitle]] = [:]

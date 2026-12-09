@@ -6,8 +6,6 @@ import CasaPlayKit
 /// Apple TV and iPhone use tabs. iPad uses a sidebar that can fold into tabs along the top (a plain sidebar before iPadOS 18).
 struct RootView: View {
     @Environment(AppState.self) private var app
-    @Environment(TorrentCenter.self) private var torrents
-    @Environment(\.scenePhase) private var scenePhase
     #if !os(tvOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -27,16 +25,7 @@ struct RootView: View {
             .sheet(item: $state.nextEpisode) { target in
                 StreamSourcesView(request: target.request, libraryItemID: target.episodeID, autoPlayBest: true)
             }
-            .task { torrents.start() }
             .onOpenURL { app.handleDeepLink($0) }
-            .onChange(of: scenePhase) { _, phase in
-                // Apps can't keep peer connections open after suspension; save and close instead.
-                switch phase {
-                case .active: torrents.start()
-                case .background: torrents.suspend()
-                default: break
-                }
-            }
     }
 
     private var selection: Binding<AppSection> {
@@ -120,10 +109,8 @@ struct RootView: View {
         case .home: HomeView()
         case .movies: LibraryView(mode: .movies)
         case .series: LibraryView(mode: .series)
-        case .iptv: LiveTVView()
         case .news: NewsView()
         case .sports: SportsView()
-        case .extensions: ExtensionsView()
         case .servers: ServersView()
         case .profile: ProfileView()
         }
@@ -151,11 +138,9 @@ private struct AdaptiveTabs<Content: View>: View {
             tab(.home)
             tab(.movies)
             tab(.series)
-            tab(.iptv)
             tab(.news)
             tab(.sports)
             TabSection("More") {
-                tab(.extensions)
                 tab(.servers)
                 tab(.profile)
             }

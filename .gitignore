@@ -24,3 +24,6 @@ Config/Secrets.xcconfig
 companion/.bridge-token
 companion/nihonsub.log
 companion/nihonsub/
+Config/Secrets.old.xcconfig
+Config/Secrets*.xcconfig
+!Config/Secrets.example.xcconfig

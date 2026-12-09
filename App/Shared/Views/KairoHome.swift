@@ -1,19 +1,16 @@
 // CasaPlay · Designed by 𝐂𝓪sΔηⓞשα
 //
-// Apple TV only. Home in the Kairo style: a big "ON NOW" area at the top that follows whatever you
-// look at, with the shelves under it. Move onto a channel and the top changes to what is on that channel;
-// move onto a film and it shows that film. Watch starts it.
+// Apple TV only. Home in the Kairo style: a big area at the top that follows whatever you look at,
+// with the shelves under it. Move onto a film and it shows that film. Watch starts it.
 
 #if os(tvOS)
 
 import SwiftUI
-import AVKit
 import CasaPlayKit
 
 /// What the top area is showing.
 struct KairoHero: Equatable {
     enum Source: Equatable {
-        case channel(FavoriteChannel)
         case title(DiscoverTitle)
         case library(UUID)
         case none
@@ -26,21 +23,18 @@ struct KairoHero: Equatable {
     var progress: Double?
     var overview: String
     var imageURL: URL?
-    /// A channel logo is drawn whole on a dark card; a film's picture fills the card.
+    /// A logo is drawn whole on a dark card; a film's picture fills the card.
     var imageIsLogo: Bool
 }
 
 struct KairoHome: View {
     @Environment(AppState.self) private var app
-    @Environment(RecentChannels.self) private var recent
     @Binding var path: [UUID]
     let opener: DiscoverOpener
     let isOpening: Bool
     let message: String?
 
     @State private var focusedHero: KairoHero?
-    @State private var livePlayer: AVPlayer?
-    @State private var previewTask: Task<Void, Never>?
 
     var body: some View {
         let hero = focusedHero ?? defaultHero
@@ -70,95 +64,28 @@ struct KairoHome: View {
                 ProgressView().tint(.white)
             }
         }
-        .task { await recent.refreshGuide() }
-        .onChange(of: focusedHero) { _, newHero in
-            updateLivePreview(for: newHero)
-        }
-        .onChange(of: app.playing == nil) { _, idle in
-            // The full-screen player takes over, and many providers allow only one stream at a time.
-            if idle { updateLivePreview(for: focusedHero) } else { stopLivePlayer() }
-        }
         .onChange(of: backdropURL) { _, url in app.homeBackdrop = url }
         .onAppear { app.homeBackdrop = backdropURL }
-        .onDisappear {
-            stopLivePlayer()
-            app.homeBackdrop = nil
-        }
+        .onDisappear { app.homeBackdrop = nil }
     }
 
-    /// Films and shows fill the screen; a channel logo would look wrong stretched, so it keeps the plain background.
+    /// Films and shows fill the screen; a logo would look wrong stretched, so it keeps the plain background.
     private var backdropURL: URL? {
         let hero = focusedHero ?? defaultHero
         return hero.imageIsLogo ? nil : hero.imageURL
     }
 
-    // MARK: Live preview
-
-    /// Starts the preview only once focus has rested on a channel for a moment, so scrolling past cards
-    /// doesn't open a stream for each one.
-    private func updateLivePreview(for hero: KairoHero?) {
-        previewTask?.cancel()
-        let h = hero ?? defaultHero
-        guard case .channel(let channel) = h.source,
-              let (url, headers) = recent.streamOption(for: channel) else {
-            stopLivePlayer()
-            return
-        }
-        stopLivePlayer()
-        previewTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            guard !Task.isCancelled, app.playing == nil else { return }
-            startLivePlayer(url: url, headers: headers)
-        }
-    }
-
-    private func startLivePlayer(url: URL, headers: [String: String]) {
-        stopLivePlayer()
-        var options: [String: Any] = [:]
-        if !headers.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = headers }
-        if let agent = headers["User-Agent"] { options[AVURLAssetHTTPUserAgentKey] = agent }
-        let asset = AVURLAsset(url: url, options: options.isEmpty ? nil : options)
-        let item = AVPlayerItem(asset: asset)
-        item.preferredForwardBufferDuration = 2
-        let player = AVPlayer(playerItem: item)
-        player.automaticallyWaitsToMinimizeStalling = false
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        player.isMuted = false
-        player.play()
-        livePlayer = player
-    }
-
-    private func stopLivePlayer() {
-        previewTask?.cancel()
-        livePlayer?.pause()
-        livePlayer = nil
-    }
-
     // MARK: Hero
 
     private var defaultHero: KairoHero {
-        if let channel = recent.channels.first { return channelHero(channel) }
         let feed = app.discover
         if let title = feed.trendingMovies.first(where: { $0.backdropPath != nil }) ?? feed.trendingMovies.first {
             return titleHero(title)
         }
         return KairoHero(source: .none, label: "WELCOME", title: "CasaPlay",
                          subtitle: nil, progress: nil,
-                         overview: "Your movies, shows, live channels, sports and news in one place.",
+                         overview: "Your movies, shows, sports and news in one place.",
                          imageURL: nil, imageIsLogo: false)
-    }
-
-    private func channelHero(_ channel: FavoriteChannel) -> KairoHero {
-        let now = recent.guide[channel.id]?.now
-        var subtitle = channel.name
-        if let now {
-            subtitle += "   " + now.start.formatted(date: .omitted, time: .shortened)
-                + " – " + now.end.formatted(date: .omitted, time: .shortened)
-        }
-        return KairoHero(source: .channel(channel), label: "ON NOW",
-                         title: now?.title ?? channel.name, subtitle: subtitle,
-                         progress: now?.progress(at: Date()), overview: now?.detail ?? "",
-                         imageURL: channel.logo.flatMap { URL(string: $0) }, imageIsLogo: true)
     }
 
     private func titleHero(_ title: DiscoverTitle) -> KairoHero {
@@ -232,9 +159,7 @@ struct KairoHome: View {
     private func previewCard(_ hero: KairoHero) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Kairo.card)
-            if case .channel = hero.source, let player = livePlayer {
-                LivePreviewLayer(player: player)
-            } else if let url = hero.imageURL {
+            if let url = hero.imageURL {
                 CachedAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         if hero.imageIsLogo {
@@ -247,28 +172,12 @@ struct KairoHome: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            if case .channel = hero.source {
-                Text("LIVE")
-                    .font(.system(size: 18, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(Color(red: 0.88, green: 0.11, blue: 0.16), in: Capsule())
-                    .padding(16)
-            }
-        }
     }
 
-    private func moreTitle(_ hero: KairoHero) -> String {
-        if case .channel = hero.source { return "Open guide" }
-        return "Details"
-    }
+    private func moreTitle(_ hero: KairoHero) -> String { "Details" }
 
     private func watch(_ hero: KairoHero) {
         switch hero.source {
-        case .channel(let channel):
-            if !recent.play(channel, app: app) { app.selectedSection = .iptv }
         case .title(let title):
             opener.open(title)
         case .library(let id):
@@ -278,13 +187,7 @@ struct KairoHome: View {
         }
     }
 
-    private func more(_ hero: KairoHero) {
-        if case .channel = hero.source {
-            app.selectedSection = .iptv
-        } else {
-            watch(hero)
-        }
-    }
+    private func more(_ hero: KairoHero) { watch(hero) }
 
     // MARK: Shelves
 
@@ -301,17 +204,6 @@ struct KairoHome: View {
                                     rating: item.imdbRating ?? item.tmdbRating)
                     }
                     .buttonStyle(KairoCardStyle(onFocus: { focusedHero = libraryHero(item) }))
-                }
-            }
-        }
-
-        if !recent.channels.isEmpty {
-            shelf("Recently watched") {
-                ForEach(recent.channels) { channel in
-                    Button { recent.play(channel, app: app) } label: {
-                        KairoChannelCard(channel: channel, nowNext: recent.guide[channel.id])
-                    }
-                    .buttonStyle(KairoCardStyle(onFocus: { focusedHero = channelHero(channel) }))
                 }
             }
         }
@@ -397,71 +289,6 @@ struct KairoPoster: View {
                 .lineLimit(1)
                 .frame(width: 200, alignment: .leading)
         }
-    }
-}
-
-// MARK: - Live preview
-
-/// A muted AVPlayer rendered directly into a layer — no controls, no chrome.
-private struct LivePreviewLayer: UIViewRepresentable {
-    let player: AVPlayer
-
-    func makeUIView(context: Context) -> _PlayerHostView {
-        let v = _PlayerHostView()
-        v.playerLayer.player = player
-        v.playerLayer.videoGravity = .resizeAspectFill
-        return v
-    }
-
-    func updateUIView(_ v: _PlayerHostView, context: Context) {
-        v.playerLayer.player = player
-    }
-}
-
-private final class _PlayerHostView: UIView {
-    override class var layerClass: AnyClass { AVPlayerLayer.self }
-    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-}
-
-// MARK: -
-
-/// A channel: its logo, its name, what is on now, and how far through it is.
-struct KairoChannelCard: View {
-    let channel: FavoriteChannel
-    let nowNext: NowNext?
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ZStack {
-                if let url = channel.logo.flatMap({ URL(string: $0) }) {
-                    CachedAsyncImage(url: url, maxPixel: 500) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFit().padding(14)
-                        } else {
-                            Image(systemName: "tv").font(.system(size: 40)).foregroundStyle(Kairo.secondary)
-                        }
-                    }
-                } else {
-                    Image(systemName: "tv").font(.system(size: 40)).foregroundStyle(Kairo.secondary)
-                }
-            }
-            .frame(height: 96)
-
-            Text(channel.name)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Text(nowNext?.now?.title ?? " ")
-                .font(.system(size: 20))
-                .foregroundStyle(Kairo.secondary)
-                .lineLimit(1)
-            KairoProgress(value: nowNext?.now?.progress(at: Date()) ?? 0)
-                .frame(height: 4)
-                .opacity(nowNext?.now == nil ? 0 : 1)
-        }
-        .padding(18)
-        .frame(width: 290, height: 214)
-        .background(Kairo.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

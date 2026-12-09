@@ -10,8 +10,7 @@ bridge runs next to NihonSub on your Mac:
 3. NihonSub (Groq Whisper + an LLM) transcribes and translates it.
 4. CasaPlay downloads the finished SRT and shows it in the player.
 
-Works with streams that have a web link (HTTPS add-on streams, your own server). Streams that
-play straight from a torrent on the Apple TV have no link the Mac can read.
+Works with streams that have a web link, such as your own Plex or Jellyfin server.
 
 ## Setup
 
