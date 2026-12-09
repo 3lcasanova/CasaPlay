@@ -207,10 +207,10 @@ struct KairoTopBar: View {
     }
 
     private static let items: [Item] = [
-        Item(section: .home, title: "Home"), Item(section: .iptv, title: "Live TV"),
+        Item(section: .home, title: "Home"),
         Item(section: .movies, title: "Movies"), Item(section: .series, title: "Shows"),
         Item(section: .news, title: "News"), Item(section: .sports, title: "Sports"),
-        Item(section: .extensions, title: "Extensions"), Item(section: .servers, title: "Servers")
+        Item(section: .servers, title: "Servers")
     ]
 
     var body: some View {

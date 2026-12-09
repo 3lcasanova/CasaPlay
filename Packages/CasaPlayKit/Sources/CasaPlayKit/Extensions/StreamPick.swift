@@ -2,7 +2,7 @@
 //
 // The stream a title was last played from, so Resume can start the same one again without the stream list.
 // The link itself is never kept (it can carry an account token): only a one-way fingerprint of it, plus the words
-// the add-on used. When a title is resumed the add-ons are asked again, and the stream that matches is played.
+// the source used. When a title is resumed the sources are asked again, and the stream that matches is played.
 
 import Foundation
 import CryptoKit
@@ -15,11 +15,11 @@ public struct StreamPick: Codable, Equatable, Sendable {
     /// A fingerprint of the link without its query, never the link.
     public var urlDigest: String?
     public var filename: String?
-    /// The add-on's label with the changing seeder count taken out.
+    /// The source's label with any changing counts taken out.
     public var labelKey: String
     public var savedAt: Date
 
-    /// Only a web stream can be started again by itself. Torrents need their file chosen, so they return nil.
+    /// Only a web stream can be started again by itself; anything else returns nil.
     public init?(key: String, candidate: StreamCandidate, savedAt: Date = Date()) {
         guard case .http(let url, _) = candidate.location else { return nil }
         self.key = key

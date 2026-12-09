@@ -1,8 +1,8 @@
 # Native playlist provider
 
 This first native adapter reads Extended M3U directly in Swift and returns HTTP
-streams through CasaPlay's existing source aggregator. It does not contact Stremio
-or execute downloaded scripts. No anime service or videos are bundled.
+streams through CasaPlay's existing source aggregator. It does not contact any
+outside service or execute downloaded scripts. No anime service or videos are bundled.
 
 ## Connect a playlist
 
@@ -39,10 +39,9 @@ must be listed as video URLs, not entered as the catalog itself.
 
 ## Scope and migration
 
-This adds a native playback source alongside existing providers. It does not yet
-replace Stremio's IPTV catalogs, add-on subtitles or extension settings. It does
-not add anime discovery, import a library from the playlist, or provide a general
-anime-site adapter. Plex/Jellyfin and existing add-ons remain available.
+This adds a native playback source alongside Plex and Jellyfin. It does not add
+anime discovery, import a library from the playlist, or provide a general
+anime-site adapter.
 
 Verification covers strict ID/episode matching, malformed catalog rejection,
 relative URLs, unsupported URL schemes and credential separation. Actual playback

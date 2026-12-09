@@ -88,6 +88,7 @@ targets:
       path: Config/iOS/Info.plist
       properties:
         CFBundleDisplayName: CasaPlay
+        ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Designed by 𝐂𝓪sΔηⓞשα"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
@@ -113,10 +114,6 @@ targets:
         TVDBAPIKey: $(TVDB_API_KEY)
         OMDbAPIKey: $(OMDB_API_KEY)
         OpenSubtitlesAPIKey: $(OPENSUBTITLES_API_KEY)
-        PersonalAddonURL: $(PERSONAL_ADDON_URL)
-        PersonalXtreamServer: $(XTREAM_SERVER)
-        PersonalXtreamUsername: $(XTREAM_USERNAME)
-        PersonalXtreamPassword: $(XTREAM_PASSWORD)
 
   CasaPlay-tvOS:
     type: application
@@ -140,6 +137,7 @@ targets:
       path: Config/tvOS/Info.plist
       properties:
         CFBundleDisplayName: CasaPlay
+        ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Designed by 𝐂𝓪sΔηⓞשα"
         UIUserInterfaceStyle: Dark
         # casaplay://title/movie/603 opens that title. Top Shelf uses it.
@@ -160,10 +158,6 @@ targets:
         TVDBAPIKey: $(TVDB_API_KEY)
         OMDbAPIKey: $(OMDB_API_KEY)
         OpenSubtitlesAPIKey: $(OPENSUBTITLES_API_KEY)
-        PersonalAddonURL: $(PERSONAL_ADDON_URL)
-        PersonalXtreamServer: $(XTREAM_SERVER)
-        PersonalXtreamUsername: $(XTREAM_USERNAME)
-        PersonalXtreamPassword: $(XTREAM_PASSWORD)
 
   # Apple TV Top Shelf: when CasaPlay is in the top row of the Home Screen, this shows what is
   # trending right now above the app row. It has its own App ID (the app's ID plus ".TopShelf"),

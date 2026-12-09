@@ -20,7 +20,7 @@ enum StreamPickStore {
 }
 
 extension AppState {
-    /// Notes the stream a title was just started from. Torrents are not kept: they need a file chosen.
+    /// Notes the stream a title was just started from.
     func rememberStream(_ candidate: StreamCandidate, for id: MediaItem.ID) {
         guard let item = item(id: id),
               let pick = StreamPick(key: item.historyKey, candidate: candidate) else { return }

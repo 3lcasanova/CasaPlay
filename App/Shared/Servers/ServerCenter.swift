@@ -4,7 +4,6 @@
 // Lives as a @MainActor singleton; inject via `.environment(ServerCenter.shared)`.
 
 import SwiftUI
-import CryptoKit
 import CasaPlayKit
 
 @MainActor
@@ -74,9 +73,6 @@ final class ServerCenter {
             let parts = NativePlaylistAccess.split(url, token: token)
             address = parts.address
             secret = parts.access.stored
-        } else if kind == .xtream {
-            try XtreamProvider.validateURL(url)
-            address = XtreamProvider.normalize(url)
         }
 
         // Reachability check
@@ -88,36 +84,6 @@ final class ServerCenter {
         try secrets.set(secret, for: config.secretKey)
         servers.append(config)
         save()
-    }
-
-    /// Adds the IPTV login saved in Config/Secrets.xcconfig (Scripts/setup-xtream.sh), so nothing has to be
-    /// typed on Apple TV. It comes back at every launch if it is missing, such as after it was removed by accident
-    /// or the app was reinstalled. A failure (no network at launch) is retried on the next launch; changing the
-    /// saved login swaps the server over to the new one.
-    func installPersonalServers() async {
-        func setting(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
-        guard let personal = PersonalXtream(server: setting("PersonalXtreamServer"),
-                                            username: setting("PersonalXtreamUsername"),
-                                            password: setting("PersonalXtreamPassword")) else { return }
-
-        let existing = servers.first { $0.kind == .xtream && $0.baseURL == personal.server }
-        if let existing, secrets.get(existing.secretKey) == personal.login.stored { return }
-
-        do {
-            try await addServer(kind: .xtream, name: "IPTV", urlString: personal.server.absoluteString,
-                                token: personal.login.stored)
-            if let existing { remove(existing.id) }
-        } catch {
-            // The next launch tries again.
-        }
-    }
-
-    /// Loads the live categories and the first category's channels ahead of time, so the Live TV screen opens at once.
-    func warmLiveTV() async {
-        for server in xtreamServers() {
-            guard let names = try? await server.provider.liveCategoryNames() else { continue }
-            _ = try? await server.provider.liveChannels(category: names.first)
-        }
     }
 
     func remove(_ id: UUID) {
@@ -156,31 +122,7 @@ final class ServerCenter {
                 return JellyfinProvider(config: config, apiKey: token)
             case .nativePlaylist:
                 return NativePlaylistProvider(config: config, token: token)
-            case .xtream:
-                return XtreamProvider(config: config, login: token)
             }
-        }
-    }
-
-    /// Enabled Xtream servers with their providers, for the Live TV screen.
-    func xtreamServers() -> [(config: ServerConfig, provider: XtreamProvider)] {
-        servers.compactMap { config in
-            guard config.kind == .xtream, config.isEnabled, let login = secrets.get(config.secretKey) else { return nil }
-            return (config, XtreamProvider(config: config, login: login))
-        }
-    }
-
-    /// A short status line for an Xtream server, e.g. "Connected · 12,345 movies · 2,345 shows".
-    func xtreamSummary(for config: ServerConfig) async -> String {
-        guard config.kind == .xtream, let login = secrets.get(config.secretKey) else { return "" }
-        do {
-            let count = try await XtreamProvider(config: config, login: login).libraryCount()
-            let f = NumberFormatter(); f.numberStyle = .decimal
-            let m = f.string(from: NSNumber(value: count.movies)) ?? "\(count.movies)"
-            let s = f.string(from: NSNumber(value: count.shows)) ?? "\(count.shows)"
-            return "Connected · \(m) movies · \(s) shows"
-        } catch {
-            return "Not connected: \(error.localizedDescription)"
         }
     }
 
@@ -192,16 +134,11 @@ final class ServerCenter {
             try await NativePlaylistProvider(config: config, token: token).verify()
             return
         }
-        if kind == .xtream {
-            let config = ServerConfig(kind: kind, name: "Xtream", baseURL: baseURL)
-            try await XtreamProvider(config: config, login: token).verify()
-            return
-        }
         // A lightweight probe: Plex → /identity, Jellyfin → /System/Info/Public
         let path: String
         var headers: [String: String]
         switch kind {
-        case .nativePlaylist, .xtream:
+        case .nativePlaylist:
             return
         case .plex:
             path = "/identity"

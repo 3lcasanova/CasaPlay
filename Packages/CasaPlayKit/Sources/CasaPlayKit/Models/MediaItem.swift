@@ -63,7 +63,7 @@ public struct MediaItem: Identifiable, Codable, Hashable, Sendable {
     public var seasonNumber: Int?
     public var episodeNumber: Int?
     public var streamURL: URL?
-    /// HTTP headers to inject when playing this item (e.g. Referer from a Stremio proxyHeaders manifest).
+    /// HTTP headers to inject when playing this item (e.g. a Referer the server asks for).
     public var streamHeaders: [String: String]?
     public var progressSeconds: TimeInterval
     public var isWatched: Bool

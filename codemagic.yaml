@@ -1,0 +1,107 @@
+# CasaPlay · Designed by 𝐂𝓪sΔηⓞשα
+# Builds the iPhone/iPad app and the Apple TV app (with Top Shelf) and sends them to TestFlight.
+# Start a build by hand in Codemagic: pick "CasaPlay iPhone and iPad" or "CasaPlay Apple TV".
+# Both use the bundle ID com.casanova.CasaPlay (one App Store Connect record, two platforms).
+# Needs the Codemagic integration "casa_asc". API keys (TMDB and so on) are left empty; add them in the app.
+
+definitions:
+  signing_script: &signing_script
+    name: Set up code signing (creates certificate and profiles through the Apple key)
+    script: |
+      keychain initialize
+      KEY_FILE="$HOME/casa_cert_key.pem"
+      echo "Key variables seen by this build: B64 length=${#CERTIFICATE_PRIVATE_KEY_B64}, PEM length=${#CERTIFICATE_PRIVATE_KEY}"
+      if [ -n "$CERTIFICATE_PRIVATE_KEY_B64" ]; then
+        # Preferred: the key as ONE line of base64 (cannot lose line breaks when pasted).
+        printf '%s' "$CERTIFICATE_PRIVATE_KEY_B64" | tr -d ' \r\n\t' | openssl base64 -d -A > "$KEY_FILE" 2>/dev/null || true
+      elif [ -n "$CERTIFICATE_PRIVATE_KEY" ]; then
+        # A pasted PEM can lose its line breaks: strip everything, then rebuild a clean PEM.
+        B64=$(printf '%s' "$CERTIFICATE_PRIVATE_KEY" | sed -e 's/-----BEGIN RSA PRIVATE KEY-----//' -e 's/-----END RSA PRIVATE KEY-----//' | tr -d ' \r\n\t')
+        { echo "-----BEGIN RSA PRIVATE KEY-----"; printf '%s' "$B64" | fold -w 64; echo; echo "-----END RSA PRIVATE KEY-----"; } > "$KEY_FILE"
+      fi
+      if [ ! -s "$KEY_FILE" ] || ! openssl rsa -in "$KEY_FILE" -check -noout >/dev/null 2>&1; then
+        echo "CERTIFICATE_PRIVATE_KEY is missing or damaged: generating a temporary key for this build."
+        rm -f "$KEY_FILE" "$KEY_FILE.pub"
+        ssh-keygen -t rsa -b 2048 -m PEM -f "$KEY_FILE" -N "" -q
+      fi
+      for BID in $BUNDLE_IDS; do
+        app-store-connect fetch-signing-files "$BID" --platform "$APPLE_PLATFORM" --type "$PROFILE_TYPE" --create --certificate-key "@file:$KEY_FILE"
+      done
+      keychain add-certificates
+      xcode-project use-profiles
+      security find-identity -v -p codesigning
+      COUNT=$(security find-identity -v -p codesigning | grep -c "Distribution" || true)
+      if [ "$COUNT" -lt 1 ]; then echo "ERROR: no Distribution certificate installed. Apple allows only a few; revoke old ones at developer.apple.com > Certificates."; exit 1; fi
+
+workflows:
+  casa-play-ios:
+    name: CasaPlay iPhone and iPad
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: casa_asc
+    environment:
+      xcode: latest
+      groups:
+        - casa_live
+      vars:
+        APPLE_PLATFORM: IOS
+        PROFILE_TYPE: IOS_APP_STORE
+        BUNDLE_IDS: "com.casanova.CasaPlay"
+    scripts:
+      - name: Create the project
+        script: |
+          brew install xcodegen
+          # A build number App Store Connect has never seen: the time of this build, UTC (YYMMDDHHMM).
+          BUILD_NO=$(date -u +%y%m%d%H%M)
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NO\"/" project.yml
+          xcodegen generate
+          for P in Config/iOS/Info.plist Config/tvOS/Info.plist Config/TopShelf/Info.plist; do /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" "$P"; done
+          echo "Build number: $BUILD_NO"
+          grep -n "CURRENT_PROJECT_VERSION" project.yml
+      - *signing_script
+      - name: Build the IPA
+        script: |
+          xcode-project build-ipa --project "CasaPlay.xcodeproj" --scheme "CasaPlay-iOS"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  casa-play-tvos:
+    name: CasaPlay Apple TV
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: casa_asc
+    environment:
+      xcode: latest
+      groups:
+        - casa_live
+      vars:
+        APPLE_PLATFORM: TV_OS
+        PROFILE_TYPE: TVOS_APP_STORE
+        BUNDLE_IDS: "com.casanova.CasaPlay com.casanova.CasaPlay.TopShelf"
+    scripts:
+      - name: Create the project (with Top Shelf)
+        script: |
+          brew install xcodegen
+          # A build number App Store Connect has never seen: the time of this build, UTC (YYMMDDHHMM).
+          BUILD_NO=$(date -u +%y%m%d%H%M)
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NO\"/" project.yml
+          xcodegen generate --spec project-topshelf.yml
+          for P in Config/iOS/Info.plist Config/tvOS/Info.plist Config/TopShelf/Info.plist; do /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" "$P"; done
+          echo "Build number: $BUILD_NO"
+          grep -n "CURRENT_PROJECT_VERSION" project.yml
+      - *signing_script
+      - name: Build the IPA
+        script: |
+          xcode-project build-ipa --project "CasaPlay.xcodeproj" --scheme "CasaPlay-tvOS" --archive-flags="-destination 'generic/platform=tvOS'"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

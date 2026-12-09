@@ -309,7 +309,7 @@ private struct NihonSubRow: View {
 
     private var detail: String {
         if isRunning { return progress ?? "Working" }
-        if !canSend { return "On-device torrent stream. Your Mac can't reach it. Pick a stream with a web link." }
+        if !canSend { return "This stream is only on this device. Your Mac can't reach it. Pick a stream with a web link." }
         return "Generate subtitles on your Mac"
     }
 }

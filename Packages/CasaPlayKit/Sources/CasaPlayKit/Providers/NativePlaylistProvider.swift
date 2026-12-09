@@ -3,8 +3,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Reads a direct-media Extended M3U catalog in Swift. No add-on runtime or
-/// Stremio endpoint is involved. A playlist is data, never executable code.
+/// Reads a direct-media Extended M3U catalog in Swift. No outside runtime
+/// is involved. A playlist is data, never executable code.
 public struct NativePlaylistProvider: StreamProvider {
     public let providerID: String
     public let name: String

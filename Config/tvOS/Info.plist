@@ -30,7 +30,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoadsForMedia</key>
@@ -51,14 +51,6 @@
 	<string>$(OMDB_API_KEY)</string>
 	<key>OpenSubtitlesAPIKey</key>
 	<string>$(OPENSUBTITLES_API_KEY)</string>
-	<key>PersonalAddonURL</key>
-	<string>$(PERSONAL_ADDON_URL)</string>
-	<key>PersonalXtreamServer</key>
-	<string>$(XTREAM_SERVER)</string>
-	<key>PersonalXtreamUsername</key>
-	<string>$(XTREAM_USERNAME)</string>
-	<key>PersonalXtreamPassword</key>
-	<string>$(XTREAM_PASSWORD)</string>
 	<key>TMDBAPIKey</key>
 	<string>$(TMDB_API_KEY)</string>
 	<key>TVDBAPIKey</key>

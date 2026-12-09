@@ -7,7 +7,7 @@
 # For each service:
 #   1. A key already in Secrets.xcconfig is tested first and kept if it works.
 #   2. Otherwise the key given on the command line (environment) is tested, and saved if it works.
-# Other lines in Secrets.xcconfig (add-on links, the IPTV login) are left alone.
+# Other lines in Secrets.xcconfig are left alone.
 # Keys are never printed.
 #
 #   TMDB_API_KEY=... TVDB_API_KEY=... OMDB_API_KEY=... OPENSUBTITLES_API_KEY=... bash Scripts/setup-keys.sh

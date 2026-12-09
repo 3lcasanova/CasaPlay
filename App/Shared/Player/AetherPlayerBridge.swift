@@ -63,36 +63,27 @@ final class AetherPlayerModel {
     @ObservationIgnored private var lastReport = Date.distantPast
     @ObservationIgnored private var failedOnce = false
     @ObservationIgnored private var startGuard: Task<Void, Never>?
-    @ObservationIgnored private var isTorrent = false
 
-    /// A web stream that hasn't started by now is reported instead of spinning for ever. Torrents are left alone:
-    /// finding peers can take a while, and the torrent engine reports its own failures.
+    /// A stream that hasn't started by now is reported instead of spinning for ever.
     private static let startLimit: TimeInterval = 60
 
     /// Plain breadcrumbs, so a console log shows the last step reached if the app ever stops here.
     nonisolated private static func trace(_ message: String) {
+        #if DEBUG
         print("[Aether] \(message)")
+        #endif
     }
 
     // MARK: Opening
 
-    /// Opens the stream. Torrent links are served over local HTTP first, because the engine reads web addresses.
+    /// Opens the stream.
     func open(url: URL, headers: [String: String]?, startAt: TimeInterval) async {
         phase = .loading
         Self.trace("open \(url.scheme ?? "?")")
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         Self.trace("audio session ready")
 
-        var playable = url
-        if url.scheme == TorrentResourceLoader.scheme {
-            isTorrent = true
-            do {
-                playable = try await TorrentHTTPServer.shared.localURL(for: url)
-            } catch {
-                fail(error.localizedDescription)
-                return
-            }
-        }
+        let playable = url
         guard !Task.isCancelled else { return }
 
         let player: AetherEngine
@@ -111,12 +102,10 @@ final class AetherPlayerModel {
         try? await Task.sleep(nanoseconds: 150_000_000)
         guard !Task.isCancelled else { return }
 
-        if !isTorrent {
-            startGuard = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(Self.startLimit * 1_000_000_000))
-                guard !Task.isCancelled, let self, self.phase == .loading else { return }
-                self.fail("The stream didn't start in \(Int(Self.startLimit)) seconds.")
-            }
+        startGuard = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.startLimit * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.phase == .loading else { return }
+            self.fail("The stream didn't start in \(Int(Self.startLimit)) seconds.")
         }
 
         var options = LoadOptions()
