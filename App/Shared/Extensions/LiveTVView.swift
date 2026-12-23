@@ -523,7 +523,7 @@ struct LiveTVView: View {
                     choosing = channel
                     showChoices = true
                 } else if result.onlyUnplayable {
-                    notice = "\(channel.name) only offers links CasaPlay can't open here: a web page, YouTube or a torrent."
+                    notice = "\(channel.name) only offers links Starcast Player can't open here: a web page, YouTube or a torrent."
                 } else if Self.isSetupPlaceholder(channel.name) {
                     // Some add-ons answer with one fake entry until their owner has configured them.
                     notice = "\(Self.trimmedSetupTitle(channel.name)). This add-on has to be set up on its own website first: open its configure page, enter your key, then install the link it gives you."

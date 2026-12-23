@@ -21,7 +21,7 @@ struct TorrentSettingsView: View {
                 SettingsGroup(title: "Privacy") {
                     Text("""
                     • Trackers and every peer you connect to see your device's public IP address and which torrent you are on. Use torrents you are allowed to share.
-                    • CasaPlay connects out to peers. It doesn't open a port, so peers can't connect to you first.
+                    • Starcast Player connects out to peers. It doesn't open a port, so peers can't connect to you first.
                     • Web seeds (HTTPS servers listed in a torrent, such as archive.org) see your IP address like any website.
                     """)
                     .font(.casa(12))
@@ -34,7 +34,7 @@ struct TorrentSettingsView: View {
                     Text("Peers usually send more to devices that also upload. Turn off to only download.")
                         .font(.casa(12)).foregroundStyle(Theme.textSecondary)
                     Toggle("Keep seeding after a file finishes", isOn: $bindable.settings.seedAfterDownload)
-                    Text("Off: CasaPlay disconnects from peers once your file is complete. Seeding only happens while CasaPlay is open.")
+                    Text("Off: Starcast Player disconnects from peers once your file is complete. Seeding only happens while Starcast Player is open.")
                         .font(.casa(12)).foregroundStyle(Theme.textSecondary)
                     OptionRow(
                         title: "Upload limit",
@@ -54,7 +54,7 @@ struct TorrentSettingsView: View {
                     Text("Using \(TorrentFormat.bytes(center.usedBytes)). Downloads pause when the limit or the device's free space runs low.")
                         .font(.casa(12)).foregroundStyle(Theme.textSecondary)
                     #if os(tvOS)
-                    Text("Apple TV keeps torrent data in a cache that tvOS may empty when space is low and CasaPlay isn't running. CasaPlay checks every piece again and downloads anything missing.")
+                    Text("Apple TV keeps torrent data in a cache that tvOS may empty when space is low and Starcast Player isn't running. Starcast Player checks every piece again and downloads anything missing.")
                         .font(.casa(12)).foregroundStyle(Theme.textSecondary)
                         .focusableOnTV()
                     #endif
@@ -101,8 +101,8 @@ struct TorrentSettingsView: View {
                     }
                 }
 
-                SettingsGroup(title: "When CasaPlay is in the background") {
-                    Text("iPhone, iPad and Apple TV pause apps that aren't on screen, so transfers stop when you leave CasaPlay and continue when you come back. Progress is saved.")
+                SettingsGroup(title: "When Starcast Player is in the background") {
+                    Text("iPhone, iPad and Apple TV pause apps that aren't on screen, so transfers stop when you leave Starcast Player and continue when you come back. Progress is saved.")
                         .font(.casa(12)).foregroundStyle(Theme.textSecondary)
                         .focusableOnTV()
                 }

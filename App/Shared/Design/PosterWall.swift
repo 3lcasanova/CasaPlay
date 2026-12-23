@@ -122,7 +122,7 @@ struct PosterWallIntro: View {
 
                 shade(size)
 
-                Text("CasaPlay")
+                Text("Starcast Player")
                     .font(.system(size: Platform.isTV ? 120 : 46, weight: .heavy))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.6), radius: 18, y: 6)

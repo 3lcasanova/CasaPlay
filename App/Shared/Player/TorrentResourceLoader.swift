@@ -78,7 +78,7 @@ final class TorrentResourceLoader: NSObject, AVAssetResourceLoaderDelegate, @unc
         let request = box.request
         do {
             guard let engine = Self.engine, let session = await engine.session(hash) else {
-                throw TorrentError.sourceFailed("This torrent is no longer in CasaPlay.")
+                throw TorrentError.sourceFailed("This torrent is no longer in Starcast Player.")
             }
             let files = await session.files()
             guard fileIndex < files.count else { throw TorrentError.fileNotSelected }

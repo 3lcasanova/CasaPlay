@@ -877,7 +877,7 @@ private struct DetailContent: View {
                         .font(.casa(24))
                         .foregroundStyle(decision.isPlayable ? Theme.accent : Color.orange)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(decision.isPlayable ? "Watch on CasaPlay" : "Can't play on this device")
+                        Text(decision.isPlayable ? "Watch on Starcast Player" : "Can't play on this device")
                             .font(.casa(15, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
                         Text(decision.badgeText)

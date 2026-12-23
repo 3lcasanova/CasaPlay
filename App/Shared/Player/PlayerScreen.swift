@@ -300,7 +300,7 @@ struct AVPlayerControllerView: UIViewControllerRepresentable {
         }
         controller.transportBarCustomMenuItems = [
             UIMenu(
-                title: "CasaPlay Subtitles",
+                title: "Starcast Player Subtitles",
                 image: UIImage(systemName: "captions.bubble"),
                 options: [.singleSelection],
                 children: actions

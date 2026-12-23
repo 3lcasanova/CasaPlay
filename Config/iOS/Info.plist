@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>CasaPlay</string>
+	<string>Starcast Player</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -35,7 +35,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Designed by 𝐂𝓪sΔηⓞשα</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>CasaPlay looks for your Mac, NAS or media server on your home network to play your movies and shows.</string>
+	<string>Starcast Player looks for your Mac, NAS or media server on your home network to play your movies and shows.</string>
 	<key>OMDbAPIKey</key>
 	<string>$(OMDB_API_KEY)</string>
 	<key>OpenSubtitlesAPIKey</key>

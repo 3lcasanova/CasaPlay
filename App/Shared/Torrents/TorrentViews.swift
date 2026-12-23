@@ -245,7 +245,7 @@ struct TorrentSourcesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.s(12)) {
-                Text("Sources only find torrents. CasaPlay checks each file against the torrent before using it. Use sources you are allowed to download from.")
+                Text("Sources only find torrents. Starcast Player checks each file against the torrent before using it. Use sources you are allowed to download from.")
                     .font(.casa(12))
                     .foregroundStyle(Theme.textSecondary)
                     .focusableOnTV()
@@ -426,7 +426,7 @@ struct TorrentDetailView: View {
                         }
                         .buttonStyle(.bordered)
                     }
-                    Text("CasaPlay only plays video. Other files are listed but never opened.")
+                    Text("Starcast Player only plays video. Other files are listed but never opened.")
                         .font(.casa(12))
                         .foregroundStyle(Theme.textSecondary)
                         .focusableOnTV()

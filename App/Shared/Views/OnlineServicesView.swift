@@ -44,7 +44,7 @@ struct OnlineServicesView: View {
 
                 ServiceSection(
                     title: "IMDb ratings",
-                    detail: "IMDb has no public API, so CasaPlay reads IMDb ratings through OMDb. Get a free key at omdbapi.com."
+                    detail: "IMDb has no public API, so Starcast Player reads IMDb ratings through OMDb. Get a free key at omdbapi.com."
                 ) {
                     SecureField("OMDb API key", text: $omdbKey)
                         .fieldStyle()
@@ -91,7 +91,7 @@ struct OnlineServicesView: View {
 
                 ServiceSection(
                     title: "NihonSub (AI subtitles)",
-                    detail: "Optional. Your Mac listens to a video and writes subtitles in English, Hindi or Hinglish. Start the CasaPlay bridge on the Mac (companion/start.sh), then copy the address and token it prints."
+                    detail: "Optional. Your Mac listens to a video and writes subtitles in English, Hindi or Hinglish. Start the Starcast Player bridge on the Mac (companion/start.sh), then copy the address and token it prints."
                 ) {
                     TextField("Mac address, like 192.168.1.20:3100", text: $nihonSubAddress)
                         .fieldStyle()
@@ -133,7 +133,7 @@ struct OnlineServicesView: View {
                     }
                 }
 
-                Text("Keys stay on this device. CasaPlay only sends them to TMDB, TheTVDB, OMDb and OpenSubtitles. The NihonSub token goes only to your own Mac.")
+                Text("Keys stay on this device. Starcast Player only sends them to TMDB, TheTVDB, OMDb and OpenSubtitles. The NihonSub token goes only to your own Mac.")
                     .font(.casa(12))
                     .foregroundStyle(Theme.textSecondary)
                     .focusableOnTV()

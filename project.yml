@@ -62,7 +62,7 @@ targets:
     info:
       path: Config/iOS/Info.plist
       properties:
-        CFBundleDisplayName: CasaPlay
+        CFBundleDisplayName: Starcast Player
         ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Designed by 𝐂𝓪sΔηⓞשα"
         UILaunchScreen: {}
@@ -76,7 +76,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSLocalNetworkUsageDescription: CasaPlay looks for your Mac, NAS or media server on your home network to play your movies and shows.
+        NSLocalNetworkUsageDescription: Starcast Player looks for your Mac, NAS or media server on your home network to play your movies and shows.
         NSBonjourServices:
           - _smb._tcp
           - _http._tcp
@@ -112,7 +112,7 @@ targets:
     info:
       path: Config/tvOS/Info.plist
       properties:
-        CFBundleDisplayName: CasaPlay
+        CFBundleDisplayName: Starcast Player
         ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Designed by 𝐂𝓪sΔηⓞשα"
         UIUserInterfaceStyle: Dark
@@ -121,7 +121,7 @@ targets:
           - CFBundleURLName: com.casanova.CasaPlay
             CFBundleURLSchemes:
               - casaplay
-        NSLocalNetworkUsageDescription: CasaPlay looks for your Mac, NAS or media server on your home network to play your movies and shows.
+        NSLocalNetworkUsageDescription: Starcast Player looks for your Mac, NAS or media server on your home network to play your movies and shows.
         NSBonjourServices:
           - _smb._tcp
           - _http._tcp
@@ -153,7 +153,7 @@ targets:
     info:
       path: Config/TopShelf/Info.plist
       properties:
-        CFBundleDisplayName: CasaPlay
+        CFBundleDisplayName: Starcast Player
         NSExtension:
           NSExtensionPointIdentifier: com.apple.tv-top-shelf
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider

@@ -114,7 +114,7 @@ struct RootView: View {
                 Label(section.title, systemImage: section.systemImage)
                     .tag(section)
             }
-            .scrollingScreenTitle("CasaPlay")
+            .scrollingScreenTitle("Starcast Player")
         } detail: {
             sectionView(app.selectedSection)
         }

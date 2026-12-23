@@ -31,7 +31,7 @@ public enum TorrentError: Error, Equatable, LocalizedError {
         case .paused: return "The torrent is paused."
         case .timedOut: return "No data arrived in time. Peers may be slow or unavailable."
         case .fileNotSelected: return "Choose a file first."
-        case .unsafeLocation: return "Refused to use a storage location outside CasaPlay's torrent folder."
+        case .unsafeLocation: return "Refused to use a storage location outside Starcast Player's torrent folder."
         case .sourceFailed(let why): return why
         }
     }

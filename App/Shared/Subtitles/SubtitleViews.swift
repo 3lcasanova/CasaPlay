@@ -195,7 +195,7 @@ struct SubtitleSearchView: View {
             if app.nihonSubClient == nil {
                 note("Add your Mac's address and token in Profile › Online services › NihonSub.")
             } else if streamLinks.isEmpty {
-                note("Start the stream first, then come back here. NihonSub needs the stream's link, and CasaPlay only keeps it until you quit the app.")
+                note("Start the stream first, then come back here. NihonSub needs the stream's link, and Starcast Player only keeps it until you quit the app.")
             } else {
                 OptionRow(
                     title: "Subtitle language",

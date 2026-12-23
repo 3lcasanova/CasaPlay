@@ -18,7 +18,7 @@ enum TorrentHTTPError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badLink: return "This torrent link isn't valid."
-        case .serverUnavailable: return "CasaPlay couldn't start its local stream server."
+        case .serverUnavailable: return "Starcast Player couldn't start its local stream server."
         }
     }
 }
