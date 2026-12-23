@@ -97,7 +97,7 @@ private struct RepositoriesTab: View {
             Button("Add") { Task { await addRepo() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Enter the URL of a CasaPlay repository, Stremio manifest, or add-on list.")
+            Text("Enter the URL of a Starcast Player repository, Stremio manifest, or add-on list.")
         }
         .alert("Error", isPresented: .constant(error != nil), actions: {
             Button("OK") { error = nil }
@@ -535,7 +535,7 @@ private struct ProvidersTab: View {
                     }
                 }
 
-                Text("CasaPlay searches all enabled providers simultaneously. Primary providers are tried first; backup providers fill in if primary results are absent or below quality. Verified 4K always ranks above 1080p, regardless of provider order.")
+                Text("Starcast Player searches all enabled providers simultaneously. Primary providers are tried first; backup providers fill in if primary results are absent or below quality. Verified 4K always ranks above 1080p, regardless of provider order.")
                     .font(.casa(12))
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.top, Metrics.s(4))
@@ -668,7 +668,7 @@ private extension ExtensionFormat {
     var label: String {
         switch self {
         case .stremioAddon: "Stremio"
-        case .casaPlayRepository: "CasaPlay repo"
+        case .casaPlayRepository: "Starcast Player repo"
         case .nuvioPlugins: "Nuvio (JS)"
         case .kodiRepository: "Kodi (Python)"
         case .unknown: "Unknown"

@@ -34,7 +34,7 @@ public enum ExtensionFormat: String, Codable, Sendable {
     public var label: String {
         switch self {
         case .stremioAddon: return "Stremio add-on"
-        case .casaPlayRepository: return "CasaPlay repository"
+        case .casaPlayRepository: return "Starcast Player repository"
         case .nuvioPlugins: return "Nuvio plugins"
         case .kodiRepository: return "Kodi repository"
         case .unknown: return "Unknown format"
@@ -69,7 +69,7 @@ public enum Compatibility: Equatable, Codable, Sendable {
     }
 
     static let javascriptPlugins = Compatibility.unsupported(
-        "These are JavaScript plugins. Running them means downloading and executing code, which CasaPlay doesn't do on iPhone, iPad or Apple TV (App Store guideline 2.5.2), and they need the host app's own runtime and APIs."
+        "These are JavaScript plugins. Running them means downloading and executing code, which Starcast Player doesn't do on iPhone, iPad or Apple TV (App Store guideline 2.5.2), and they need the host app's own runtime and APIs."
     )
     static let kodiAddons = Compatibility.unsupported(
         "Kodi add-ons are Python programs that use Kodi's own runtime and APIs. They can't run inside an Apple-native app."

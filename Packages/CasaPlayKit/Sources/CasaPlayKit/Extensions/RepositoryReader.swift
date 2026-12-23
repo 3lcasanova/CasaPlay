@@ -38,7 +38,7 @@ public enum RepositoryReader {
         }
         guard let json = try? JSONSerialization.jsonObject(with: data) else {
             return ExtensionRepository(url: url, name: url.host ?? "Unknown", format: .unknown, entries: [],
-                                       lastRefreshed: now, lastError: "This isn't a manifest or repository CasaPlay recognises.")
+                                       lastRefreshed: now, lastError: "This isn't a manifest or repository Starcast Player recognises.")
         }
         // Array of manifest URLs.
         if let list = json as? [Any] {
@@ -49,7 +49,7 @@ public enum RepositoryReader {
         }
         guard let dict = json as? [String: Any] else {
             return ExtensionRepository(url: url, name: "Unknown", format: .unknown, entries: [], lastRefreshed: now,
-                                       lastError: "This isn't a manifest or repository CasaPlay recognises.")
+                                       lastError: "This isn't a manifest or repository Starcast Player recognises.")
         }
         let name = (dict["name"] as? String).map { String($0.prefix(120)) } ?? url.host ?? "Repository"
         let version = dict["version"] as? String
@@ -90,7 +90,7 @@ public enum RepositoryReader {
                                        entries: [entry], lastRefreshed: now, lastError: nil)
         }
         return ExtensionRepository(url: url, name: name, format: .unknown, entries: [], lastRefreshed: now,
-                                   lastError: "This JSON isn't a Stremio manifest or a repository CasaPlay recognises.")
+                                   lastError: "This JSON isn't a Stremio manifest or a repository Starcast Player recognises.")
     }
 
     private static func stremioEntry(_ text: String, name: String?, relativeTo base: URL) -> RepositoryEntry? {

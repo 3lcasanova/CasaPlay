@@ -141,7 +141,7 @@ public struct StremioManifest: Codable, Equatable, Sendable {
             return .limited("This add-on must be configured on its own website first. Install the configured manifest URL it gives you.")
         }
         if capabilities.isEmpty {
-            return .unsupported("It offers nothing CasaPlay uses (catalogs, metadata, streams or subtitles).")
+            return .unsupported("It offers nothing Starcast Player uses (catalogs, metadata, streams or subtitles).")
         }
         return .supported
     }

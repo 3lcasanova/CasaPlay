@@ -134,7 +134,7 @@ struct ProfileView: View {
                     .padding(.horizontal, Metrics.screenPadding)
 
                     VStack(alignment: .leading, spacing: Metrics.s(4)) {
-                        Text("CasaPlay")
+                        Text("Starcast Player")
                             .font(.casa(13, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
                         Text("Designed by 𝐂𝓪sΔηⓞשα")

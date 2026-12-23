@@ -57,11 +57,11 @@ public struct StreamCandidate: Identifiable, Equatable, Sendable {
     public static let externalReason = "This opens in another app or website."
 
     /// Shown for a stream Apple's player can't open when the compatibility player (Aether) can.
-    public static let compatibilityNote = "Plays in CasaPlay's compatibility player; checked once playback starts."
+    public static let compatibilityNote = "Plays in Starcast Player's compatibility player; checked once playback starts."
 
     /// Shown when Apple's loader was turned away (401/403) but the compatibility player (Aether) has not tried yet.
     /// Servers often refuse Apple's requests while accepting Aether's, so the stream is kept and played in Aether.
-    public static let refusedByAppleNote = "Apple's player was refused; plays in CasaPlay's compatibility player instead."
+    public static let refusedByAppleNote = "Apple's player was refused; plays in Starcast Player's compatibility player instead."
 
     /// For a "Where to watch" entry: the service ("Amazon Prime Video") and the offer
     /// ("Subscription, Rent, Buy"), taken from the two lines of the add-on's label.
@@ -231,7 +231,7 @@ public struct StremioStreamProvider: StreamProvider {
             }
             return .torrent(hash, fileIndex: s.fileIdx, trackers: trackers)
         }
-        if s.ytId != nil { return .unsupported("YouTube links can't be played in CasaPlay.") }
+        if s.ytId != nil { return .unsupported("YouTube links can't be played in Starcast Player.") }
         if let text = s.externalUrl {
             // Only ordinary web links are kept; anything else could be an arbitrary app scheme.
             if let url = URL(string: text), url.scheme?.lowercased() == "https", url.host != nil { return .external(url) }
@@ -420,7 +420,7 @@ public struct SourceResults: Equatable, Sendable {
         guard finished, ranked.isEmpty else { return nil }
         let total = hiddenStreamCount
         if total == 0, !unavailableReasons.isEmpty {
-            return "Sources returned matching results, but CasaPlay couldn't play them."
+            return "Sources returned matching results, but Starcast Player couldn't play them."
         }
         if hidden.isEmpty, !rejected.isEmpty {
             return request.kind == .movie
