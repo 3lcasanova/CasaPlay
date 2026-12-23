@@ -32,38 +32,21 @@ def glow_background(w, h, center=(0.72, 0.15), radius=0.75, strength=95):
     return Image.composite(Image.new("RGB", (w, h), (120, 70, 20)), img, glow)
 
 
-def house_geometry(cx, cy, size):
-    """size = house height. Returns outer, inner polygons and inner box."""
-    h = size
-    w = h * 0.97
-    top = cy - h / 2
-    base = cy + h / 2
-    eave = top + h * 0.40
-    t = h * 0.092
-    left, right = cx - w / 2, cx + w / 2
-    a = math.atan((eave - top) / (w / 2))
-    outer = [(left, eave), (cx, top), (right, eave), (right, base), (left, base)]
-    ipy = top + t / math.cos(a)
-    iey = ipy + (cx - (left + t)) * math.tan(a)
-    inner = [(left + t, iey), (cx, ipy), (right - t, iey), (right - t, base - t), (left + t, base - t)]
-    return outer, inner, (eave, base - t, t)
-
-
-def draw_house(layer, cx, cy, size):
-    outer, inner, _ = house_geometry(cx, cy, size)
-    mask = Image.new("L", layer.size, 0)
-    md = ImageDraw.Draw(mask)
-    md.polygon(outer, fill=255)
-    md.polygon(inner, fill=0)
-    layer.paste(Image.new("RGBA", layer.size, AMBER + (255,)), (0, 0), mask)
+def draw_star(layer, cx, cy, size):
+    """Four-point star, size = tip to tip."""
+    r = size * 0.66
+    pts = []
+    for i in range(96):
+        t = 2 * math.pi * i / 96
+        c, s = math.cos(t), math.sin(t)
+        pts.append((cx + r * math.copysign(abs(c) ** 3.4, c), cy + r * math.copysign(abs(s) ** 3.4, s)))
+    ImageDraw.Draw(layer).polygon(pts, fill=AMBER + (255,))
 
 
 def draw_play(layer, cx, cy, size):
-    _, _, (eave, floor, t) = house_geometry(cx, cy, size)
-    th = size * 0.34
+    th = size * 0.24
     tx = cx - th * 0.293
-    ty = (eave + floor) / 2 + size * 0.02
-    ImageDraw.Draw(layer).polygon([(tx, ty - th / 2), (tx, ty + th / 2), (tx + th * 0.88, ty)], fill=WHITE + (255,))
+    ImageDraw.Draw(layer).polygon([(tx, cy - th / 2), (tx, cy + th / 2), (tx + th * 0.88, cy)], fill=BG + (255,))
 
 
 def down(img, w, h):
@@ -75,11 +58,11 @@ def down(img, w, h):
 def icon_layers(w, h):
     W, H = w * SS, h * SS
     back = glow_background(W, H).convert("RGBA")
-    # house sized to stay inside the safe zone when tvOS scales and crops on focus
-    size = H * 0.56
+    # star sized to stay inside the safe zone when tvOS scales and crops on focus
+    size = H * 0.62
     cx, cy = W / 2, H * 0.5
     middle = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw_house(middle, cx, cy, size)
+    draw_star(middle, cx, cy, size)
     front = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw_play(front, cx, cy, size)
     return {"Back": down(back.convert("RGB"), w, h), "Middle": down(middle, w, h), "Front": down(front, w, h)}
@@ -187,15 +170,15 @@ def top_shelf(w, h):
     mx = W * 0.075 + mark * 0.5
     my = H * 0.42
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw_house(layer, mx, my, mark)
+    draw_star(layer, mx, my, mark)
     draw_play(layer, mx, my, mark)
     img.alpha_composite(layer)
     d = ImageDraw.Draw(img)
     word = ImageFont.truetype(FONT_BOLD, int(H * 0.15))
     tx = mx + mark * 0.5 + H * 0.06
-    d.text((tx, my), "Casa", font=word, fill=WHITE, anchor="lm")
-    cw = d.textlength("Casa", font=word)
-    d.text((tx + cw, my), "Play", font=word, fill=AMBER, anchor="lm")
+    d.text((tx, my), "Star", font=word, fill=WHITE, anchor="lm")
+    cw = d.textlength("Star", font=word)
+    d.text((tx + cw, my), "cast", font=word, fill=AMBER, anchor="lm")
     tag = ImageFont.truetype(FONT_MED, int(H * 0.05))
     d.text((W * 0.075, my + mark * 0.5 + H * 0.12), "Your movies in 4K, from your Mac, NAS or media server.",
            font=tag, fill=SEC, anchor="lm")
